@@ -2623,6 +2623,9 @@ document.addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&$("#modal").hidden&&H.length&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();undo()}
   if(e.key==="Enter"&&!$("#modal").hidden&&e.target.tagName==="INPUT")$("#modal [data-act=mok]").click();
 });
+/* ordine delle tappe: la più recente secondo la data del calendario (a parità o senza data, giornata e giorno) */
+function tappaDate(g,t){const e=EVT.find(x=>x.id==="g"+g+(t==="M"?"m":"d"));return e&&e.d?e.d:""}
+function tappaCmp(a,b){const da=tappaDate(a.g,a.t),db=tappaDate(b.g,b.t);if(da&&db&&da!==db)return da<db?1:-1;if(da&&!db)return -1;if(db&&!da)return 1;return b.g-a.g||(b.t==="D")-(a.t==="D")}
 /* ===================== Aggiunte della versione sito ===================== */
 TABT.home="Bacheca: prossimi eventi, classifica generale, mazzi più giocati e riepilogo dell’ultima tappa.";
 TABT.cmp="Confronto tra due giocatori: scontri diretti, Elo, winrate, posizione in classifica e mazzi.";
@@ -2653,7 +2656,7 @@ function vHome(){
   const dl=Object.values(dm).sort((a,b)=>b.c-a.c||a.n.localeCompare(b.n)),dtot=pd.length,dmax=dl.length?dl[0].c:1;
   const mgh=dl.length?bubbles(dl,dtot):`<p class="empty2">Nessun mazzo registrato.</p>`;
   /* ultima tappa */
-  const ids=[...tap].map(s=>{const [g,t]=s.split("|");return {g:+g,t}}).sort((a,b)=>b.g-a.g||(b.t==="D")-(a.t==="D"));
+  const ids=[...tap].map(s=>{const [g,t]=s.split("|");return {g:+g,t}}).sort(tappaCmp);
   let rec="";
   if(ids.length){const L=ids[0],rs=se.recs.filter(r=>r.g===L.g&&r.t===L.t).sort((a,b)=>pts(b)-pts(a)||b.v-a.v);const best=rs.length?pts(rs[0]):0,win=rs.filter(r=>pts(r)===best);
     const dOf=n=>{const x=pd.find(y=>y.g===L.g&&y.t===L.t&&nk(y.n)===nk(n));return x?canon(x.d):""};
@@ -2827,11 +2830,12 @@ const CATALOG=[
  ["WG Ephemerate","Hare Apparent"],["URG Delver","Lightning Bolt"],["R Synthesizer","Goblin Bushwhacker"],["B Midrange","Snuff Out"],
  ["U Delver","Delver of Secrets"],["5C Ephemerate","Ponder"],["WUB Ephemerate","Baleful Strix"],["WBR Ephemerate","Ephemerate"],
  ["UR Faeries","Spellstutter Sprite"],["Walls Cascade","Avenging Hunter"],["U Serpentine Curve","Serpentine Curve"],["R Goblins","Goblin Matron"],
- ["B Devotion","Gray Merchant of Asphodel"]
+ ["B Devotion","Gray Merchant of Asphodel"],
+ ["WUB Leonardo","Leonardo, Big Brother"],["WBG Clerics","Daru Spiritualist"],["URG Pizza Combo","Guac & Marshmallow Pizza"]
 ];
 const CATK={};CATALOG.forEach(([n,c])=>{CATK[nk(n)]={n,c}});
 /* carte scelte dallo staff per i mazzi della lega ("Nome|set" = edizione precisa, codice Scryfall) */
-const OVR={"WR Moxite":"Melded Moxite|eoe","U Fate":"Spellstutter Sprite","BR Madness":"Kitchen Imp","R Madness":"Guttersnipe|rvr","Tron Altar":"Myr Retriever","Tron Monster":"Bramble Wurm","UBR Affinity":"Krark-Clan Shaman","WW Convoke":"Salt Road Packbeast"};
+const OVR={"WR Moxite":"Melded Moxite|eoe","U Fate":"Spellstutter Sprite","BR Madness":"Kitchen Imp","R Madness":"Guttersnipe|rvr","Tron Altar":"Myr Retriever","Tron Monster":"Bramble Wurm","UBR Affinity":"Krark-Clan Shaman","WW Convoke":"Salt Road Packbeast","WUB Leonardo":"Leonardo, Big Brother","WBG Clerics":"Daru Spiritualist","URG Pizza Combo":"Guac & Marshmallow Pizza","UGR Piazza Combo":"Guac & Marshmallow Pizza","URG Piazza Combo":"Guac & Marshmallow Pizza","UGR Pizza Combo":"Guac & Marshmallow Pizza"};
 const OVRK={};Object.keys(OVR).forEach(n=>{OVRK[nk(n)]=OVR[n]});
 const BASIC={W:"Plains",U:"Island",B:"Swamp",R:"Mountain",G:"Forest"};
 const autoCard=name=>{const n=canon(name);const ok=OVRK[nk(n)];if(ok)return ok;const ck=CATK[nk(n)];if(ck)return ck.c;for(const [re,c] of DECK_CARD)if(re.test(n))return c;const c=deckInfo(n).colors;return c.length?BASIC[c[0]]:""};
@@ -2943,7 +2947,7 @@ function favDecks(se){
 function miniDeck(k,F){const f=F[k];if(!f)return "";const i=deckImg(f.n);return `<span class="mdk"${tp(`Mazzo ${f.tot>1?"preferito":"giocato"}: ${f.n}${f.tot>1?` (${f.c} su ${f.tot} tappe)`:""}`)} data-fast>${i?`<img src="${esc(i.u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`}
 function vCover(se){
   const pr=prOf(se),recs=se.recs.filter(r=>r.t!=="DG");
-  const ids=[...new Set(recs.map(r=>r.g+"|"+r.t))].map(s=>{const [g,t]=s.split("|");return {g:+g,t}}).sort((a,b)=>b.g-a.g||(b.t==="D")-(a.t==="D"));
+  const ids=[...new Set(recs.map(r=>r.g+"|"+r.t))].map(s=>{const [g,t]=s.split("|");return {g:+g,t}}).sort(tappaCmp);
   if(!ids.length)return "";
   const L=ids[0],rs=recs.filter(r=>r.g===L.g&&r.t===L.t);
   const E=eloCalc(se),C=calc(se),gl=C.G.list;
@@ -2973,7 +2977,7 @@ document.addEventListener("click",e=>{const c=e.target.closest(".cover[data-pk]"
 TABT.recap="Area staff: prepara l’immagine verticale con il riepilogo di una tappa, pronta per le storie di Instagram e WhatsApp.";
 let rcSel="",rcNext=true,rcBusy=0;
 const GLONG=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
-function rcTappe(se){return [...new Set(se.recs.filter(r=>r.t!=="DG").map(r=>r.g+"|"+r.t))].map(s=>{const [g,t]=s.split("|");return {g:+g,t,id:s}}).sort((a,b)=>b.g-a.g||(b.t==="D")-(a.t==="D"))}
+function rcTappe(se){return [...new Set(se.recs.filter(r=>r.t!=="DG").map(r=>r.g+"|"+r.t))].map(s=>{const [g,t]=s.split("|");return {g:+g,t,id:s}}).sort(tappaCmp)}
 function rcStats(se,g,t){
   const E=eloCalc(se),six=S.seasons.indexOf(se);
   const rs=se.recs.filter(r=>r.g===g&&r.t===t).slice().sort((a,b)=>pts(b)-pts(a)||b.v-a.v||((E[nk(b.n)]||{}).elo||0)-((E[nk(a.n)]||{}).elo||0));
