@@ -434,6 +434,26 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .rcside{display:flex;flex-direction:column;gap:10px}.rcside .b,.rcside .g{align-self:flex-start;padding:10px 20px!important}
 @media(max-width:640px){.rcwrap{grid-template-columns:1fr}.rcprev img{max-width:300px;margin:0 auto}}
 
+/* Top 8 dell'ultima tappa */
+.t8h{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.t8hd{flex:1;min-width:0;text-align:center}.t8hd small{display:block;font-size:.7rem;font-weight:800;color:var(--ac);text-transform:uppercase;letter-spacing:.06em}.t8hd b{display:block;font-size:1.15rem}.t8hd span{display:block;font-size:.8rem;color:var(--mu)}
+.t8nav{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--ac);font-size:1.5rem;line-height:1;cursor:pointer;box-shadow:var(--shadow)}
+.t8nav:hover:not([disabled]){background:var(--ac);color:#fff}.t8nav[disabled]{opacity:.3;cursor:default}
+.t8g{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+@media(max-width:1100px){.t8g{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){.t8g{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.t8c{border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--bd);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.t8c:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(40,24,60,.18)}
+.t8a{position:relative;aspect-ratio:4/3;background:linear-gradient(135deg,var(--brand-d),var(--brand-l))}
+.t8a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.t8a::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(15,6,30,.65),transparent 55%)}
+.t8r{position:absolute;top:6px;left:6px;z-index:1;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:.85rem;background:rgba(255,255,255,.9);color:var(--brand-d);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.t8r.p1{background:linear-gradient(135deg,#f4d36b,#c39a1f);color:#3d2b00}.t8r.p2{background:linear-gradient(135deg,#e8eaee,#a9aeb8);color:#2a2d33}.t8r.p3{background:linear-gradient(135deg,#e7a66b,#a8642a);color:#3a1d05}
+.t8a em{position:absolute;right:7px;bottom:5px;z-index:1;font-style:normal;font-weight:900;color:#f4d36b;font-size:.9rem;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.t8t{padding:7px 9px 9px}.t8t b{display:block;font-size:.86rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t8t span{display:flex;align-items:center;font-size:.74rem;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t8dots{display:flex;justify-content:center;gap:6px;margin-top:12px}.t8dots i{width:8px;height:8px;border-radius:50%;background:var(--bd);cursor:pointer}.t8dots i.on{background:var(--ac);width:22px;border-radius:999px}
+@media(max-width:640px){.t8g{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;padding-bottom:4px;scrollbar-width:none}.t8g::-webkit-scrollbar{display:none}.t8c{flex:0 0 42%;scroll-snap-align:start}.t8nav{width:34px;height:34px;font-size:1.3rem}.t8hd b{font-size:1rem}}
+
 </style></head><body>
 <header class="top"><div class="topin"><button type="button" class="brand" data-tab="home" aria-label="Lega Pauper Firenze, torna alla bacheca"><i aria-hidden="true"></i><span>LPF</span></button><nav role="tablist" id="nav" aria-label="Sezioni"></nav><div class="tact"><button type="button" class="ic" id="thm"></button><button type="button" class="ic" id="stf"></button></div></div></header>
 <main>
@@ -2657,12 +2677,7 @@ function vHome(){
   const mgh=dl.length?bubbles(dl,dtot):`<p class="empty2">Nessun mazzo registrato.</p>`;
   /* ultima tappa */
   const ids=[...tap].map(s=>{const [g,t]=s.split("|");return {g:+g,t}}).sort(tappaCmp);
-  let rec="";
-  if(ids.length){const L=ids[0],rs=se.recs.filter(r=>r.g===L.g&&r.t===L.t).sort((a,b)=>pts(b)-pts(a)||b.v-a.v);const best=rs.length?pts(rs[0]):0,win=rs.filter(r=>pts(r)===best);
-    const dOf=n=>{const x=pd.find(y=>y.g===L.g&&y.t===L.t&&nk(y.n)===nk(n));return x?canon(x.d):""};
-    const md={};pd.filter(y=>y.g===L.g&&y.t===L.t).forEach(y=>{const k=canon(y.d);md[k]=(md[k]||0)+1});const mtop=Object.entries(md).sort((a,b)=>b[1]-a[1])[0];
-    const nx=ev.find(x=>x.d>=today);
-    rec=`<div class="recap"><div class="rc"${tp("L’ultima tappa con risultati in questa stagione.")}><small>Ultima tappa</small><b>${L.g}ª giornata · ${LB[L.t]}</b><span>${rs.length} giocatori</span></div>${mtop?`<div class="rc"${tp("Il mazzo più presente nell’ultima tappa.")}><small>Mazzo più giocato</small><b>${pipsOf(mtop[0])}${esc(mtop[0])}</b><span>${pl(mtop[1],"copia","copie")}</span></div>`:""}</div>`}
+  const rec=t8List(se).length?`<div id="t8box">${t8Html(se)}</div>`:"";
   return `${rec?`<div class="card">${rec}</div>`:""}<div class="hgrid"><div class="card"><div class="hh"><h2${tp("Gli eventi della lega: le ultime tappe giocate e le prossime.")}>📅 Eventi</h2><button class="lnk" data-tab="cal">Tutti gli eventi ›</button></div>${evh}</div><div class="card"><div class="hh"><h2${tp("I mazzi più portati in questa stagione, in percentuale sulle presenze registrate.")}>🃏 Più giocati</h2><button class="lnk" data-tab="meta">Meta ›</button></div>${mgh}</div><div class="card span2 lbwide"><div class="hh"><h2${tp(`I primi 10 della classifica generale della stagione ${se.name}.`)}>🏆 Classifica generale</h2>${calT?ring(tap.size,calT):""}</div>${lbh}<div class="hh" style="margin:10px 0 0"><span></span><button class="lnk" data-tab="G">Classifica completa ›</button></div></div></div>${kpis.replace('class="kpis"','class="kpis kbot"')}`;
 }
 /* scheda del giocatore dalla bacheca */
@@ -3072,6 +3087,34 @@ document.addEventListener("click",async e=>{
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:"Lega Pauper Firenze"})}catch(x){}return}
     const b=$("#rcdl");if(b)b.click();const m=$("#rcmsg");if(m)m.textContent="Questo dispositivo non permette di condividere direttamente: ho scaricato l’immagine."}
 });
+
+/* ===================== Top 8 dell'ultima tappa (bacheca) ===================== */
+let t8i=0;
+function t8List(se){return [...new Set(se.recs.filter(r=>r.t!=="DG").map(r=>r.g+"|"+r.t))].map(x=>{const [g,t]=x.split("|");return {g:+g,t}}).sort(tappaCmp)}
+function t8Rank(se,g,t){
+  const E=eloCalc(se),gd={};prOf(se).filter(p=>p.g===g&&p.t===t&&p.b).forEach(p=>{const a=nk(p.a),b=nk(p.b);gd[a]=(gd[a]||0)+p.ga-p.gb;gd[b]=(gd[b]||0)+p.gb-p.ga});
+  return se.recs.filter(r=>r.g===g&&r.t===t).slice().sort((a,b)=>pts(b)-pts(a)||(gd[nk(b.n)]||0)-(gd[nk(a.n)]||0)||((E[nk(b.n)]||{}).elo||0)-((E[nk(a.n)]||{}).elo||0));
+}
+function t8Html(se){
+  const L=t8List(se);if(!L.length)return "";
+  t8i=Math.max(0,Math.min(t8i,L.length-1));const T=L[t8i],rs=t8Rank(se,T.g,T.t),top=rs.slice(0,8);
+  const pd=pdOf(se).filter(x=>x.g===T.g&&x.t===T.t),dk3={};pd.forEach(x=>dk3[nk(x.n)]=canon(x.d));
+  const md={};pd.forEach(x=>{const d=canon(x.d);md[d]=(md[d]||0)+1});const mtop=Object.entries(md).sort((a,b)=>b[1]-a[1])[0];
+  const d=tappaDate(T.g,T.t),dl=d?new Date(d+"T12:00:00").toLocaleDateString("it-IT",{day:"numeric",month:"short"}):"";
+  const lab=t8i===0?"Top 8 · ultima tappa":"Top 8 · tappa precedente";
+  const tiles=top.map((r,i)=>{const dn=dk3[nk(r.n)]||"",im=dn?deckImg(dn):null;
+    return `<div class="t8c" data-pk="${esc(nk(r.n))}"${tp(`${i+1}° ${pName(r.n)}: ${r.v}-${r.s}-${r.p}, ${pts(r)} punti${dn?" con "+dn:""}. Clicca per la scheda del giocatore.`)} data-fast><div class="t8a">${im?`<img src="${esc(im.u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}<span class="t8r${i<3?" p"+(i+1):""}">${i+1}</span><em>${r.v}-${r.s}-${r.p}</em></div><div class="t8t"><b>${esc(pName(r.n))}</b><span>${dn?pipsOf(dn)+esc(dn):"mazzo non registrato"}</span></div></div>`}).join("");
+  return `<div class="t8h"><button type="button" class="t8nav" data-t8="1"${t8i>=L.length-1?" disabled":""} aria-label="Tappa precedente"${tp("Vai alla Top 8 della tappa precedente.")}>‹</button>
+  <div class="t8hd"><small>${lab}</small><b>${T.g}ª giornata · ${LB[T.t]}</b><span>${[dl,pl(rs.length,"giocatore","giocatori"),mtop?`mazzo più giocato: ${esc(mtop[0])} (${mtop[1]})`:""].filter(Boolean).join(" · ")}</span></div>
+  <button type="button" class="t8nav" data-t8="-1"${t8i<=0?" disabled":""} aria-label="Tappa successiva"${tp("Vai alla Top 8 della tappa successiva.")}>›</button></div>
+  <div class="t8g">${tiles}</div>${L.length>1?`<div class="t8dots">${L.map((x,k)=>`<i class="${k===t8i?"on":""}" data-t8go="${k}"${tp(`${x.g}ª giornata · ${LB[x.t]}`)}></i>`).join("")}</div>`:""}`;
+}
+document.addEventListener("click",e=>{
+  const nb=e.target.closest("[data-t8]"),go=e.target.closest("[data-t8go]");
+  if(nb||go){if(nb&&nb.disabled)return;t8i=go?+go.dataset.t8go:t8i+(+nb.dataset.t8);const bx=document.getElementById("t8box");if(bx){bx.innerHTML=t8Html(season());}return}
+  const c=e.target.closest(".t8c[data-pk]");if(c)openPlayer(c.dataset.pk);
+},true);
+document.addEventListener("keydown",e=>{if(!document.getElementById("t8box")||!e.target.closest||!e.target.closest("#t8box"))return;if(e.key==="ArrowLeft"){const b=document.querySelector('#t8box [data-t8="1"]');if(b&&!b.disabled)b.click()}else if(e.key==="ArrowRight"){const b=document.querySelector('#t8box [data-t8="-1"]');if(b&&!b.disabled)b.click()}});
 
 render();
 
