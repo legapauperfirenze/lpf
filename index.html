@@ -649,25 +649,27 @@ function rederive(se){
   });
   return ch;
 }
-/* Elo dei giocatori: parte da 1500, K=32, sui match dei pairings in ordine cronologico (bye esclusi); i turni di una stessa tappa si aggiornano insieme. Si conserva tra le stagioni: per una stagione conta tutto fino alla sua fine. */
-const ELO0=1500,ELOK=48,ELOMIN=10;
+/* Elo dei giocatori: parte da 1500, K=48 ponderato per la fortuna, sui match dei pairings in ordine cronologico (bye esclusi); i turni di una stessa tappa si aggiornano insieme. Si conserva tra le stagioni: per una stagione conta tutto fino alla sua fine. */
+const ELO0=1500,ELOK=48,ELOMIN=8,ELOSK=0.6,ELOPK=1.5,ELOVK=0.5;
+/* ELOSK = quota di abilità (Magic ~40% fortuna): la probabilità attesa si avvicina al 50% e ogni match pesa il 60%.
+   ELOMIN = partite per uscire dal provvisorio. Chi è provvisorio si muove di più (×ELOPK); chi è stabile, contro un provvisorio, si muove di meno (×ELOVK). */
 function eloCalc(se,only){
   const ord={M:0,D:1},gr={},R={},ix=S.seasons.indexOf(se),upto=(ix<0||only)?[se]:S.seasons.slice(0,ix+1);
   upto.forEach((q,si)=>(q.pr||[]).filter(p=>p.b&&ord[p.t]!=null).forEach(p=>{const id=[si,p.g,ord[p.t],p.r].join("|");(gr[id]=gr[id]||[]).push(p)}));
   const get=n=>{const k=nk(n);return R[k]||(R[k]={k,n,elo:ELO0,pl:0,w:0,l:0,d:0,peak:ELO0,last:0,lastEv:"",ev:0,log:[]})};
-  Object.keys(gr).sort((a,b)=>{const x=a.split("|").map(Number),y=b.split("|").map(Number);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2]||x[3]-y[3]}).forEach(id=>{
+  Object.keys(gr).sort((a,b)=>{const x=a.split("|").map(Number),y=b.split("|").map(Number),T=["M","D"];return x[0]-y[0]||tapAsc({g:x[1],t:T[x[2]]},{g:y[1],t:T[y[2]]},upto[x[0]])||x[3]-y[3]}).forEach(id=>{
     const [si,g,o]=id.split("|"),dl={},evid=si+"|"+g+"|"+o;
     gr[id].forEach(p=>{
-      const A=get(p.a),B=get(p.b),ea=1/(1+Math.pow(10,(B.elo-A.elo)/400)),sa=p.ga>p.gb?1:p.ga<p.gb?0:.5,d=ELOK*(sa-ea);
-      dl[A.k]=(dl[A.k]||0)+d;dl[B.k]=(dl[B.k]||0)-d;
-      A.log.push({si:+si,g:p.g,t:p.t,r:p.r,o:B.n,ok:B.k,res:sa===1?"w":sa===0?"l":"d",gf:p.ga,gl:p.gb,d,oe:B.elo});B.log.push({si:+si,g:p.g,t:p.t,r:p.r,o:A.n,ok:A.k,res:sa===1?"l":sa===0?"w":"d",gf:p.gb,gl:p.ga,d:-d,oe:A.elo});
+      const A=get(p.a),B=get(p.b),ea=.5+ELOSK*(1/(1+Math.pow(10,(B.elo-A.elo)/400))-.5),sa=p.ga>p.gb?1:p.ga<p.gb?0:.5,base=ELOK*ELOSK*(sa-ea),pa=A.pl<ELOMIN,pb=B.pl<ELOMIN,fa=pa?ELOPK:pb?ELOVK:1,fb=pb?ELOPK:pa?ELOVK:1,d=base*fa,db=-base*fb;
+      dl[A.k]=(dl[A.k]||0)+d;dl[B.k]=(dl[B.k]||0)+db;
+      A.log.push({si:+si,g:p.g,t:p.t,r:p.r,o:B.n,ok:B.k,res:sa===1?"w":sa===0?"l":"d",gf:p.ga,gl:p.gb,d,oe:B.elo});B.log.push({si:+si,g:p.g,t:p.t,r:p.r,o:A.n,ok:A.k,res:sa===1?"l":sa===0?"w":"d",gf:p.gb,gl:p.ga,d:db,oe:A.elo});
       A.pl++;B.pl++;if(sa===1){A.w++;B.l++}else if(sa===0){B.w++;A.l++}else{A.d++;B.d++}
     });
     Object.keys(dl).forEach(k=>{const r=R[k];r.elo+=dl[k];if(r.elo>r.peak)r.peak=r.elo;if(r.lastEv!==evid){r.lastEv=evid;r.last=0}r.last+=dl[k]});
   });
   return R;
 }
-const ELOT="Elo: L’Elo è un dato scherzoso, impostato apposta per essere molto variabile e facile da recuperare. Non dice se un giocatore è forte o scarso: indica solo il suo andamento in lega rispetto agli avversari che ha incontrato. Calcolato dai pairings. Parte da 1500; ogni match vinto fa guadagnare punti, perso li fa perdere, tanto più quanto l’avversario era forte. Il pareggio vale mezza vittoria, il bye non conta. Si conserva tra le stagioni: nella stagione selezionata conta tutto quello giocato fino ad allora, comprese le stagioni precedenti.";
+const ELOT="Elo: L’Elo è un dato scherzoso, impostato apposta per essere molto variabile e facile da recuperare. Non dice se un giocatore è forte o scarso: indica solo il suo andamento in lega rispetto agli avversari che ha incontrato. Calcolato dai pairings. Parte da 1500; ogni match vinto fa guadagnare punti, perso li fa perdere, tanto più quanto l’avversario era forte. È ponderato per la fortuna (circa 40% a Magic) e resta provvisorio fino a 8 partite. Il pareggio vale mezza vittoria, il bye non conta. Si conserva tra le stagioni: nella stagione selezionata conta tutto quello giocato fino ad allora, comprese le stagioni precedenti.";
 const ELOG="Elo generale: parte da 1500 e si conserva tra le stagioni, quindi conta tutto quello giocato fino a questa stagione compresa.",ELOS="Elo stagione: riparte da 1500 all’inizio della stagione selezionata e conta solo le partite di questa stagione.";
 const firstSeason=()=>S.seasons.indexOf(season())<=0;
 const eloTxt=(E,k)=>E[k]?String(Math.round(E[k].elo)):"–";
@@ -733,7 +735,7 @@ const cmp=(a,b)=>b.tot-a.tot||b.gen-a.gen||b.pres-a.pres||b.wins-a.wins||a.n.loc
 const same=(a,b)=>a.tot===b.tot&&a.gen===b.gen&&a.pres===b.pres&&a.wins===b.wins;
 function calc(se){const G=build(se,"G"),gt={};G.list.forEach(p=>gt[p.k]=p.tot);return {G,M:build(se,"M",gt),D:build(se,"D",gt)}}
 function build(se,kind,gt){
-  const gs=[...new Set(se.recs.map(r=>r.g))].sort((a,b)=>a-b),ps={};
+  const gs=[...new Set(se.recs.map(r=>r.g))].sort((a,b)=>tapAsc({g:a},{g:b},se)),ps={};
   se.recs.forEach(r=>{const k=nk(r.n);if(!ps[k])ps[k]={k,n:r.n,c:{},tot:0,pr:new Set()};ps[k].pr.add(r.g+(r.t==="M"?"M":"D"))});
   Object.values(ps).forEach(p=>gs.forEach(g=>{
     const f=t=>findRec(se,g,t,p.k);let c=null;
@@ -1299,7 +1301,7 @@ function metaAnalysis(se,scope){
   const rows=metaOf(se).filter(r=>scope==="all"||r.t===scope);
   const tot=rows.reduce((s,r)=>s+r.c,0),by={};
   rows.forEach(r=>{const k=dk(r.n),d=by[k]||(by[k]={k,n:canon(r.n),c:0,M:0,D:0,pg:{}});d.c+=r.c;d[r.t]+=r.c;d.pg[r.g]=(d.pg[r.g]||0)+r.c});
-  const gs=[...new Set(rows.map(r=>r.g))].sort((a,b)=>a-b),gt={};
+  const gs=[...new Set(rows.map(r=>r.g))].sort(gAsc),gt={};
   rows.forEach(r=>gt[r.g]=(gt[r.g]||0)+r.c);
   const dt={M:0,D:0};metaOf(se).forEach(r=>dt[r.t]+=r.c);
   const list=Object.values(by).sort((a,b)=>b.c-a.c||a.n.localeCompare(b.n));
@@ -1309,7 +1311,7 @@ function metaAnalysis(se,scope){
 function metaBlocks(se,scope){
   const m={};
   metaOf(se).filter(r=>scope==="all"||r.t===scope).forEach(r=>{const id=r.g+"|"+r.t,b=m[id]||(m[id]={g:r.g,t:r.t,tot:0,list:[]});b.tot+=r.c;const k=dk(r.n),e=b.list.find(x=>x.k===k);if(e)e.c+=r.c;else b.list.push({k,n:canon(r.n),c:r.c})});
-  return Object.values(m).sort((a,b)=>a.g-b.g||(a.t==="M"?-1:1)).map(b=>{b.list.sort((x,y)=>y.c-x.c||x.n.localeCompare(y.n));b.top=b.list[0];b.eff=effN(b.list.map(r=>r.c));return b});
+  return Object.values(m).sort((a,b)=>tapAsc(a,b)).map(b=>{b.list.sort((x,y)=>y.c-x.c||x.n.localeCompare(y.n));b.top=b.list[0];b.eff=effN(b.list.map(r=>r.c));return b});
 }
 
 let mtm="g";
@@ -1338,7 +1340,7 @@ function metaPoints(se,scope,mode){
   metaOf(se).filter(r=>scope==="all"||r.t===scope).forEach(r=>{
     const id=mode==="t"?r.g+"|"+r.t:String(r.g),p=m[id]||(m[id]={id,g:r.g,t:mode==="t"?r.t:null,tot:0,by:{}});
     p.tot+=r.c;const k=dk(r.n);p.by[k]=(p.by[k]||0)+r.c});
-  return Object.values(m).sort((a,b)=>a.g-b.g||(a.t==="M"?-1:1)).map(p=>{
+  return Object.values(m).sort((a,b)=>tapAsc(a,b)).map(p=>{
     p.label="G"+p.g+(p.t?(p.t==="M"?" Mer":" Dom"):"");p.full="Giornata "+p.g+(p.t?", "+LB[p.t]:"");
     p.eff=effN(Object.values(p.by));return p});
 }
@@ -1990,7 +1992,7 @@ function detCoverage(se){
       if(!ok)diff.push(`${pName(s.n)}: dai pairings ${s.v}-${s.s}-${s.p}${s.b?" (più "+s.b+" bye)":""}, nei risultati ${r.v}-${r.s}-${r.p}`);
     });
     return {g:G,t,nd:pd.length,np:pr.length,rounds,mis,per,nod,diff,complete:!mis.length};
-  }).sort((a,b)=>a.g-b.g||(a.t==="M"?-1:1));
+  }).sort((a,b)=>tapAsc(a,b));
 }
 
 function cDetStatus(se){
@@ -2256,7 +2258,7 @@ function wBest(V){
 
 function wTime(V){
   const {rows,Df,P}=V,byT=mtm==="t";
-  const keys=[...new Map(rows.map(x=>[byT?x.g+"|"+x.t:String(x.g),{g:x.g,t:x.t}])).entries()].map(([k,v])=>({k,g:v.g,t:byT?v.t:null})).sort((a,b)=>a.g-b.g||(a.t==="M"?-1:1));
+  const keys=[...new Map(rows.map(x=>[byT?x.g+"|"+x.t:String(x.g),{g:x.g,t:x.t}])).entries()].map(([k,v])=>({k,g:v.g,t:byT?v.t:null})).sort((a,b)=>tapAsc(a,b));
   const L=Df.slice(0,6);
   if(keys.length<2||!L.length)return `<div class="card"><h2>Winrate nel tempo</h2><p class="empty">Servono i pairings di almeno due ${byT?"tappe":"giornate"} per vedere come cambia il winrate.</p></div>`;
   const labels=keys.map(k=>"G"+k.g+(k.t?(k.t==="M"?" Mer":" Dom"):""));
@@ -2319,10 +2321,10 @@ function wColors(V){
 const eloLegend=()=>`<details class="legend sm rd"><summary${tp("Spiegazione breve di come viene calcolato l’Elo. Clicca per aprirla o chiuderla.")}><b>Legenda: come si calcola l’Elo</b></summary>
   <p><b>Nota:</b> L’Elo è un dato scherzoso, impostato apposta per essere molto variabile e facile da recuperare. Non dice se un giocatore è forte o scarso: indica solo il suo andamento in lega rispetto agli avversari che ha incontrato.</p>
   <p><b>Partenza:</b> tutti da ${ELO0}. L’<b>Elo generale</b> si conserva tra le stagioni; l’<b>Elo stagione</b> riparte da ${ELO0} a ogni nuova stagione e conta solo le sue partite.</p>
-  <p><b>Ogni match:</b> si stima la probabilità di vittoria dalla differenza di Elo (a parità 50%, con 200 punti in più circa 76%). Vittoria = 1, pareggio = ½, sconfitta = 0 (contano i match, non i game).</p>
-  <p><b>Variazione</b> = ${ELOK} × (risultato − probabilità). Tra due giocatori pari: vincitore +${ELOK/2}, sconfitto −${ELOK/2}, pareggio 0. Battere uno con 200 punti in più dà circa +${Math.round(ELOK*.76)}, perdere contro di lui circa −${Math.round(ELOK*.24)}. I punti guadagnati da uno sono persi dall’altro.</p>
+  <p><b>Fortuna:</b> a Magic circa il ${Math.round((1-ELOSK)*100)}% del risultato dipende da pescate e accoppiamenti. Per questo la probabilità di vittoria si avvicina al 50% (con 200 punti in più circa 66% invece di 76%) e ogni match sposta meno punti.</p>
+  <p><b>Ogni match:</b> vittoria = 1, pareggio = ½, sconfitta = 0 (contano i match, non i game). <b>Variazione</b> = ${Math.round(ELOK*ELOSK*10)/10} × (risultato − probabilità): tra due giocatori pari circa ±${Math.round(ELOK*ELOSK/2)}.</p>
   <p><b>Il bye</b> non conta. I match dello stesso turno si calcolano insieme, dall’Elo di inizio turno.</p>
-  <p><b>Nome in <span class="prov">celeste</span>:</b> meno di ${ELOMIN} partite, quindi Elo provvisorio, non affidabile e da non considerare valido.</p>
+  <p><b>Elo provvisorio</b> (nome in <span class="prov">celeste</span>): fino a ${ELOMIN} partite. In questa fase l’Elo si muove di più (×${ELOPK}) per trovare in fretta il suo valore; chi ha già un Elo stabile, contro un provvisorio, guadagna o perde la metà. I provvisori stanno in fondo alla classifica Elo e non prendono corone.</p>
   <p><b>Frecce:</b> <span class="ar up">▲</span> salito, <span class="ar dn">▼</span> sceso, – invariato, nell’ultima tappa giocata (sotto, di quanti punti). Con poche partite il valore è poco affidabile.</p></details>`;
 const prov=q=>!q.e||q.e.pl<ELOMIN;
 let rawg="";
@@ -2377,7 +2379,7 @@ function rawTappa(se,g,t){
   <div class="tw"><table class="rank rawt"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function vRaw(){
-  const se=season(),gs=[...new Set([...pdOf(se),...prOf(se),...se.recs.filter(r=>r.t!=="DG")].map(x=>x.g))].sort((a,b)=>b-a);
+  const se=season(),gs=[...new Set([...pdOf(se),...prOf(se),...se.recs.filter(r=>r.t!=="DG")].map(x=>x.g))].sort((a,b)=>gAsc(b,a));
   if(!gs.length)return `<div class="card"><h2${tp("Tutti i dati inseriti, giorno per giorno, per controllarli e correggerli.")}>Dati grezzi</h2><p class="empty">Ancora nessun dato. Importa giocatori, mazzi e pairings dalla scheda “Importa”.</p></div>`;
   const cur=rawg==="all"?"all":(gs.includes(+rawg)?+rawg:gs[0]),show=cur==="all"?gs.slice().reverse():[cur];
   const sel=`<div class="row ctl"><label${tp("Scegli la giornata da controllare, oppure tutte insieme.")}>Giornata<select id="rawg">${gs.map(g=>`<option value="${g}"${cur===g?" selected":""}>${g}</option>`).join("")}<option value="all"${cur==="all"?" selected":""}>Tutte</option></select></label></div>`;
@@ -2398,8 +2400,8 @@ function vPlayers(){
   });
   if(!L.length)return `<div class="card"><h2${tp("Tutti i giocatori della lega con il loro Elo e i mazzi che portano.")}>Giocatori LPF</h2><p class="empty">Ancora nessun giocatore. Importa giocatori e mazzi e i pairings dalla scheda “Importa”.</p>${eloLegend()}</div>`;
   const cmpN=(a,b)=>a.name.localeCompare(b.name);
-  const srt={elos:(a,b)=>(b.es?b.es.elo:-1)-(a.es?a.es.elo:-1)||cmpN(a,b),elo:(a,b)=>(b.e?b.e.elo:-1)-(a.e?a.e.elo:-1)||cmpN(a,b),name:cmpN,tappe:(a,b)=>b.tot-a.tot||cmpN(a,b),var:(a,b)=>b.nd-a.nd||b.tot-a.tot||cmpN(a,b),fed:(a,b)=>(b.top?b.top.c/b.tot:-1)-(a.top?a.top.c/a.tot:-1)||b.tot-a.tot||cmpN(a,b)};
-  const eloRk={};L.filter(x=>x.e).sort(srt.elo).slice(0,3).forEach((x,i)=>eloRk[x.k]=i);
+  const srt={elos:(a,b)=>(!a.es||a.es.pl<ELOMIN)-(!b.es||b.es.pl<ELOMIN)||(b.es?b.es.elo:-1)-(a.es?a.es.elo:-1)||cmpN(a,b),elo:(a,b)=>prov(a)-prov(b)||(b.e?b.e.elo:-1)-(a.e?a.e.elo:-1)||cmpN(a,b),name:cmpN,tappe:(a,b)=>b.tot-a.tot||cmpN(a,b),var:(a,b)=>b.nd-a.nd||b.tot-a.tot||cmpN(a,b),fed:(a,b)=>(b.top?b.top.c/b.tot:-1)-(a.top?a.top.c/a.tot:-1)||b.tot-a.tot||cmpN(a,b)};
+  const eloRk={};L.filter(x=>x.e&&!prov(x)).sort(srt.elo).slice(0,3).forEach((x,i)=>eloRk[x.k]=i);
   const CRN=[["#d4a017","#8a6508","oro","prima"],["#c0c4cc","#6b7280","argento","seconda"],["#cd7f32","#7a4a16","bronzo","terza"]];
   const crown=q=>{const c=CRN[eloRk[q.k]];return c?`<svg class="crn" viewBox="0 0 24 16" width="20" height="14" role="img" aria-label="Corona ${c[2]}"${tp(`Corona ${c[2]}: ${q.name} è ${c[3]} per Elo.`)}><path d="M2 14 L1 4 L7 9 L12 2 L17 9 L23 4 L22 14 Z" fill="${c[0]}" stroke="${c[1]}" stroke-width="1.2" stroke-linejoin="round"/></svg> `:""};
   L.sort(srt[psort]||srt.elo);
@@ -2644,8 +2646,13 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!$("#modal").hidden&&e.target.tagName==="INPUT")$("#modal [data-act=mok]").click();
 });
 /* ordine delle tappe: la più recente secondo la data del calendario (a parità o senza data, giornata e giorno) */
-function tappaDate(g,t){const e=EVT.find(x=>x.id==="g"+g+(t==="M"?"m":"d"));return e&&e.d?e.d:""}
-function tappaCmp(a,b){const da=tappaDate(a.g,a.t),db=tappaDate(b.g,b.t);if(da&&db&&da!==db)return da<db?1:-1;if(da&&!db)return -1;if(db&&!da)return 1;return b.g-a.g||(b.t==="D")-(a.t==="D")}
+/* le date valgono solo per la stagione in corso (il calendario EVT è quello della stagione attuale) */
+const calOk=se=>{const c=S.seasons.find(s=>s.id===S.cur)||S.seasons[S.seasons.length-1];return !se||se===c};
+function tappaDate(g,t,se){if(!calOk(se===undefined?season():se))return "";if(t==null||t===""){const a=tappaDate(g,"M",se),b=tappaDate(g,"D",se);return [a,b].filter(Boolean).sort()[0]||""}const e=EVT.find(x=>x.id==="g"+g+(t==="M"?"m":"d"));return e&&e.d?e.d:""}
+/* ordine cronologico crescente secondo il calendario; senza date: giornata, poi mercoledì prima di domenica */
+function tapAsc(a,b,se){const da=tappaDate(a.g,a.t,se),db=tappaDate(b.g,b.t,se);if(da&&db&&da!==db)return da<db?-1:1;return a.g-b.g||(a.t==="M"?0:1)-(b.t==="M"?0:1)}
+const gAsc=(a,b)=>tapAsc({g:a},{g:b});
+function tappaCmp(a,b){return tapAsc(b,a)}
 /* ===================== Aggiunte della versione sito ===================== */
 TABT.home="Bacheca: prossimi eventi, classifica generale, mazzi più giocati e riepilogo dell’ultima tappa.";
 TABT.cmp="Confronto tra due giocatori: scontri diretti, Elo, winrate, posizione in classifica e mazzi.";
@@ -2669,7 +2676,7 @@ function vHome(){
     return `<li class="${cls}"${tp(`${x.t}: ${d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}${x.h?", ore "+x.h:""}${x.n?" — "+x.n:""}.`)}><div class="dt"><b>${d.getDate()}</b><small>${MESI[d.getMonth()]}</small></div><div class="ev"><div><em>${esc(tit.trim())}</em><small>${esc((rest.join("·").trim()||se.name))}</small></div><div class="wh${cls==="today"?" td":""}">${cls==="today"?"Oggi":GIORNI[d.getDay()]}<b>${esc(x.h||"")}</b></div></div></li>`}).join("")}</ul>`:`<p class="empty2">Nessun evento in calendario.</p>`;
   /* classifica */
   let pos=0;const top=G.slice(0,10).map((p,i)=>{if(i===0||!same(G[i-1],p))pos=i+1;const e=E[p.k],dl=e?Math.round(e.last):0,ng=Object.keys(p.c).length;
-    return `<li data-pk="${esc(p.k)}"${tp(`${pName(p.n)}: ${p.tot} punti nella classifica generale, ${ng} ${ng===1?"giornata":"giornate"}${p.wr!=null?`, winrate ${pct(p.wr)}`:""}. Clicca per la scheda del giocatore.`)}><span class="rk${pos<=3?" p"+pos:""}">${pos}°</span><span class="nm2">${esc(pName(p.n))}<small>${ng} ${ng===1?"giornata":"giornate"}${p.wr!=null?" · "+pct(p.wr)+" winrate":""}${e?" · Elo "+Math.round(e.elo):""}</small></span>${dl?`<span class="trd ${dl>0?"up":"dn"}"${tp(`Elo nell’ultima tappa: ${dl>0?"+":""}${dl}.`)}>${dl>0?"▲ +":"▼ "}${dl}</span>`:""}<span class="pt"><b>${p.tot}</b><small>punti</small></span></li>`}).join("");
+    return `<li data-pk="${esc(p.k)}"${tp(`${pName(p.n)}: ${p.tot} punti nella classifica generale, ${ng} ${ng===1?"giornata":"giornate"}${p.wr!=null?`, winrate ${pct(p.wr)}`:""}. Clicca per la scheda del giocatore.`)}><span class="rk${pos<=3?" p"+pos:""}">${pos}°</span><span class="nm2">${esc(pName(p.n))}<small>${ng} ${ng===1?"giornata":"giornate"}${p.wr!=null?" · "+pct(p.wr)+" winrate":""}${e?" · Elo "+Math.round(e.elo)+(e.pl<ELOMIN?" provv.":""):""}</small></span>${dl?`<span class="trd ${dl>0?"up":"dn"}"${tp(`Elo nell’ultima tappa: ${dl>0?"+":""}${dl}.`)}>${dl>0?"▲ +":"▼ "}${dl}</span>`:""}<span class="pt"><b>${p.tot}</b><small>punti</small></span></li>`}).join("");
   const lbh=top?`<ul class="lb">${top}</ul>`:`<p class="empty2">Ancora nessun risultato in questa stagione.</p>`;
   /* mazzi più giocati */
   const dm={};pd.forEach(x=>{const k=dk(x.d),o=dm[k]||(dm[k]={n:canon(x.d),c:0});o.c++});
