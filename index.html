@@ -479,11 +479,13 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .rgc div{background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}.rgc b{display:block;color:var(--ac);font-size:1.05rem}.rgc span{font-size:.85rem;color:var(--mu)}
 
 .cpr{display:block;font-size:.7rem;color:var(--mu);margin-top:2px}.cpt{font-size:1rem;color:var(--ac)}
-.cbp{position:relative;background:var(--bg2);border-radius:10px;padding:6px 10px;margin:0 0 8px;overflow:hidden}.cbp b{font-size:1.2rem;color:var(--ac);margin-right:6px}.cbp span{font-size:.78rem;color:var(--mu)}.cbp i{position:absolute;left:0;bottom:0;height:3px;background:var(--ac)}
+.cbp{white-space:normal;position:relative;background:var(--bg2);border-radius:10px;padding:6px 10px;margin:0 0 8px;overflow:hidden}.cbp b{font-size:1.2rem;color:var(--ac);margin-right:6px}.cbp span{font-size:.78rem;color:var(--mu)}.cbp i{position:absolute;left:0;bottom:0;height:3px;background:var(--ac)}
 .cbsc{border-top:1px dashed var(--bd);margin-top:8px;padding-top:6px}.cbsc h5{white-space:normal;margin:0 0 2px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}.cbsc p{white-space:normal;margin:0;font-size:.86rem;line-height:1.45}.cbsc small{color:var(--mu)}
 .cbf{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;font-size:.82rem}.cbf span{background:var(--card);border:1px solid var(--bd);border-radius:999px;padding:4px 10px}.cbf .cbtop{border-color:var(--ac);color:var(--ac);font-weight:700}
 
 .cnote{background:#fff4dc;border:1px solid #f0d9a6;color:#6b4a00;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:.88rem;line-height:1.45}[data-theme=dark] .cnote{background:#3a2e12;border-color:#5a4720;color:#f0d9a6}
+
+.cbv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:-4px 0 10px;font-size:.8rem;color:var(--mu)}.cbv b{color:var(--tx,inherit)}.cbv span{white-space:nowrap}.cbsr{color:var(--ac)}.cbsr b{color:var(--ac)}
 </style></head><body>
 <header class="top"><div class="topin"><button type="button" class="brand" data-tab="home" aria-label="Lega Pauper Firenze, torna alla bacheca"><i aria-hidden="true"></i><span>LPF</span></button><nav role="tablist" id="nav" aria-label="Sezioni"></nav><div class="tact"><button type="button" class="ic" id="thm"></button><button type="button" class="ic" id="stf"></button></div></div></header>
 <main>
@@ -936,7 +938,8 @@ function calcSim(se,C,rem,st,N=1500){
   const base={M:keys.map(k=>{const p=C.M.list.find(x=>x.k===k);return p?p.es.map(c=>c.pt):[]}),D:keys.map(k=>{const p=C.D.list.find(x=>x.k===k);return p?p.es.map(c=>c.pt):[]}),
     G:keys.map(k=>{const p=C.G.list.find(x=>x.k===k),m={};if(p)Object.values(p.c).forEach(c=>m[c.g]=c.pt);return m})};
   const att0={M:se.recs.filter(r=>r.t==="M").length,D:se.recs.filter(r=>r.t==="D").length},nT={M:rem.played.M.size,D:rem.played.D.size};
-  const cnt={M:keys.map(()=>0),D:keys.map(()=>0),G:keys.map(()=>0),T:keys.map(()=>0)};
+  const cnt={M:keys.map(()=>0),D:keys.map(()=>0),G:keys.map(()=>0),T:keys.map(()=>0),S:keys.map(()=>0),vM:keys.map(()=>0),vD:keys.map(()=>0),vG:keys.map(()=>0)};
+  const depS={M:0,D:0,G:0},scS={M:0,D:0,G:0};
   const binom=(n,p)=>{let w=0;for(let i=0;i<n;i++)if(rnd()<p)w++;return w};
   for(let it=0;it<N;it++){
     const M=base.M.map(a=>a.slice()),D=base.D.map(a=>a.slice()),G=base.G.map(o=>Object.assign({},o)),att={M:att0.M,D:att0.D};
@@ -948,36 +951,46 @@ function calcSim(se,C,rem,st,N=1500){
     const aM=(nT.M+rem.M.length)?att.M/(nT.M+rem.M.length):0,aD=(nT.D+rem.D.length)?att.D/(nT.D+rem.D.length):0;
     const big=aM>aD&&aM>=aD*1.25?"M":aD>aM&&aD>=aM*1.25?"D":null,more=aD>aM?"D":"M",less=more==="M"?"D":"M";
     const q={M:big==="M"?3:2,D:big==="D"?3:2,G:big?3:4},L={M:RM,D:RD,G:RG};
-    ["M","D","G"].forEach(kd=>L[kd].slice(0,q[kd]).forEach(i=>cnt[kd][i]++));
-    const taken=new Set();const pick=(kd,n)=>{for(const i of L[kd]){if(n<=0)break;if(taken.has(i))continue;taken.add(i);n--}};
+    const taken=new Set(),dep={M:0,D:0,G:0};const pick=(kd,n)=>{L[kd].forEach((i,ps)=>{if(n<=0||taken.has(i))return;taken.add(i);dep[kd]=ps+1;cnt["v"+kd][i]++;if(ps+1>q[kd])cnt.S[i]++;n--})};
     pick("G",1);pick(more,1);pick(less,1);pick(more,q[more]-1);pick(less,q[less]-1);pick("G",q.G-1);
-    taken.forEach(i=>cnt.T[i]++);
+    taken.forEach(i=>cnt.T[i]++);["M","D","G"].forEach(kd=>{L[kd].slice(0,dep[kd]).forEach(i=>cnt[kd][i]++);depS[kd]+=dep[kd];scS[kd]+=dep[kd]-q[kd]});
   }
-  const res={};keys.forEach((k,i)=>res[k]={M:cnt.M[i]/N,D:cnt.D[i]/N,G:cnt.G[i]/N,T:cnt.T[i]/N});
+  const res={};keys.forEach((k,i)=>res[k]={M:cnt.M[i]/N,D:cnt.D[i]/N,G:cnt.G[i]/N,T:cnt.T[i]/N,S:cnt.S[i]/N,vM:cnt.vM[i]/N,vD:cnt.vD[i]/N,vG:cnt.vG[i]/N});
+  Object.defineProperty(res,"_dep",{value:{M:depS.M/N,D:depS.D/N,G:depS.G/N},enumerable:false});
+  Object.defineProperty(res,"_sc",{value:{M:scS.M/N,D:scS.D/N,G:scS.G/N},enumerable:false});
   SIMC={key,res};return res;
 }
 const pctS=(v,ok=true)=>ok&&v<.005?"<1%":pctS0(v);
 const pctS0=v=>v>=.995?">99%":v<=.005&&v>0?"<1%":Math.round(v*100)+"%";
-function calcPlayer(kind,k,C,rem,q,st,sim){
+/* soglie con scorrimenti: si rifà la top 8 sulle classifiche (attuali o previste) senza il giocatore,
+   e la soglia di una classifica è il punteggio dell'ultimo preso da quella classifica */
+function scenBase(C,rem,st,f){
+  const T={};["M","D","G"].forEach(kd=>{const m={};C[kd].list.forEach(p=>m[p.k]={p,t:f==null?p.tot:projTot(kd,p,st[p.k],rem[kd],f)});T[kd]=Object.values(m).sort((a,b)=>b.t-a.t)});return T;
+}
+function scenThr(T,q,more,less,k){
+  const taken=new Set(),last={};
+  const pick=(kd,n)=>{for(const x of T[kd]){if(n<=0)break;if(x.p.k===k||taken.has(x.p.k))continue;taken.add(x.p.k);last[kd]=x;n--}if(n>0)last[kd]=null};
+  pick("G",1);pick(more,1);pick(less,1);pick(more,q[more]-1);pick(less,q[less]-1);pick("G",q.G-1);
+  return last;
+}
+function calcPlayer(kind,k,C,rem,q,st,sim,sc){
   const list=C[kind].list,i=list.findIndex(x=>x.k===k),p=i<0?null:list[i],R=rem[kind],cap=CCAP[kind],maxW=R.length*cap;
-  const others=list.filter(x=>x.k!==k),thr=others.length>=q?others[q-1].tot:0,next=others.length>=q?others[q-1]:null;
+  const others=list.filter(x=>x.k!==k),t0=sc.now[kind],thr=t0?t0.t:0,next=t0?t0.p:null;
   const tot=p?p.tot:0,pos=i<0?null:i+1,maxT=calcTot(kind,p,R,maxW);
   const needFor=t=>{for(let w=0;w<=maxW;w++)if(calcTot(kind,p,R,w)>t)return w;return null};
-  const need=needFor(thr);
-  const proj=others.map(o=>({o,t:projTot(kind,o,st[o.k],R)})).sort((a,b)=>b.t-a.t);
+  const need=needFor(others.length>=8?others[7].tot:-1),needNow=needFor(thr);
   const needForD=t=>{for(let w=0;w<=maxW;w++)if(calcTotD(kind,p,R,w)>t)return w;return null};
-  const pthr=proj.length>=q?proj[q-1]:null,pt=pthr?Math.floor(pthr.t):0,needAvg=needForD(pt);
-  const projL=others.map(o=>({o,t:projTot(kind,o,st[o.k],R,.8)})).sort((a,b)=>b.t-a.t);
-  const lthr=projL.length>=q?projL[q-1]:null,lt=lthr?Math.floor(lthr.t):0,needLow=needForD(lt);
+  const a=sc.avg[kind],pthr=a?{o:a.p,t:a.t}:null,pt=pthr?Math.floor(pthr.t):0,needAvg=needForD(pt);
+  const l=sc.low[kind],lthr=l?{o:l.p,t:l.t}:null,lt=lthr?Math.floor(lthr.t):0,needLow=needForD(lt);
   const pot=others.map(o=>calcTot(kind,o,R,maxW));
   const safe=pos!=null&&pos<=q&&pot.filter(v=>v>=tot).length<q;
-  return {kind,p,pos,tot,q,thr,next,R,maxT,need,needAvg,pthr,pt,needLow,lthr,lt,maxW,safe,inn:pos!=null&&pos<=q,prob:sim&&sim[k]?sim[k][kind]:null};
+  return {kind,p,pos,tot,q,thr,next,R,maxT,need,needNow,needAvg,pthr,pt,needLow,lthr,lt,maxW,safe,inn:(pos!=null&&pos<=q)||sc.src===kind,prob:sim&&sim[k]?sim[k][kind]:null};
 }
 function calcCell(x){
-  const pr=x.prob!=null?`<small class="cpr"${tp(`Probabilità di chiudere la stagione nei primi ${x.q} di questa classifica, secondo la simulazione.`)}>${pctS(x.prob,x.need!=null)}</small>`:"";
+  const pr=x.prob!=null?`<small class="cpr"${tp(`Probabilità di chiudere la stagione nei posti utili di questa classifica, scorrimenti compresi, secondo la simulazione.`)}>${pctS(x.prob,x.need!=null)}</small>`:"";
   if(x.safe)return `<span class="cst ok"${tp(`Matematicamente nei primi ${x.q}: anche se tutti gli altri vincessero tutto, al massimo ${x.q-1} potrebbero superarlo.`)}>✓ sicuro</span>${pr}`;
-  if(x.need==null)return `<span class="cst no"${tp(`Anche vincendo tutto nelle tappe rimaste arriverebbe a ${x.maxT} punti, non oltre i ${x.thr} del ${x.q}° attuale.`)}>✗ fuori</span>${pr}`;
-  if(x.inn)return `<span class="cst in"${tp(`Ora è ${x.pos}° (posti utili: ${x.q}).`)}>● ${x.pos}° · dentro</span>${pr}`;
+  if(x.need==null)return `<span class="cst no"${tp(`Anche vincendo tutto nelle tappe rimaste arriverebbe a ${x.maxT} punti: almeno 8 giocatori hanno già più punti di lui in questa classifica, quindi nessuno scorrimento può arrivare fino a lui.`)}>✗ fuori</span>${pr}`;
+  if(x.inn)return `<span class="cst in"${tp(x.pos>x.q?`Ora è ${x.pos}°: i posti utili sono ${x.q}, ma chi è davanti è già qualificato da un’altra classifica, quindi oggi entra per scorrimento.`:`Ora è ${x.pos}° (posti utili: ${x.q}).`)}>● ${x.pos}° · dentro${x.pos>x.q?" (scorr.)":""}</span>${pr}`;
   const tg=x.needAvg==null?"poco probabile":x.needAvg===0?"basta giocare":recPlanD(x.kind,x.needAvg,x.R.length).replace(/ e presenza.*$/,"");
   return `<span class="cst wk"${tp(`Se gli altri tengono la loro media: ${x.needAvg==null?"è poco probabile, può arrivarci solo se gli altri vanno peggio del previsto":x.needAvg===0?"gli basta presentarsi":"gli serve "+recPlanD(x.kind,x.needAvg,x.R.length)}.`)}>${x.pos?x.pos+"° · ":""}${tg}</span>${pr}`;
 }
@@ -988,10 +1001,10 @@ function calcBox(x){
   const say=w=>w==null?"<b>Poco probabile</b>: anche vincendo tutto resterebbe sotto la soglia prevista, quindi può arrivarci solo se gli altri vanno peggio del previsto":w===0?(x.inn?"<b>Resta dentro anche senza vincere</b>":x.kind==="G"?"<b>Gli basta giocare</b>":"<b>Gli basta presentarsi</b>"):`Gli serve <b>${recPlanD(x.kind,w,R)}</b>`;
   const plan=w=>w==null?"non basta neanche vincere tutto":w===0?(x.kind==="G"?"nessuna vittoria in più":"basta presentarsi"):recPlan(x.kind,w,R);
   return `<div class="cbx"><h4>Classifica ${nm}</h4><p class="cbs ${x.safe?"ok":x.need==null?"no":x.inn?"in":"wk"}">${st}</p>
-  ${x.prob!=null?`<div class="cbp"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui chiude nei posti utili di questa classifica.")}><b>${pctS(x.prob,x.need!=null)}</b><span>probabilità di chiudere nei primi ${x.q}</span><i style="width:${Math.round(x.prob*100)}%"></i></div>`:""}
+  ${x.prob!=null?`<div class="cbp"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui chiude abbastanza in alto da prendere un posto da questa classifica, contando gli scorrimenti.")}><b>${pctS(x.prob,x.need!=null)}</b><span>di chiudere nei posti utili, scorrimenti compresi</span><i style="width:${Math.round(x.prob*100)}%"></i></div>`:""}
   <table class="cbt">
    ${row("Posizione e punti",`${x.pos?x.pos+"°":"–"} · ${x.tot} pt`)}
-   ${row(`Soglia oggi (${x.q}° posto)`,x.next?`${x.thr} pt <small>(${esc(pName(x.next.n))})</small>`:"posto libero","Punti di chi oggi occupa l’ultimo posto utile, senza contare questo giocatore.")}
+   ${row("Soglia oggi",x.next?`${x.thr} pt <small>(${esc(pName(x.next.n))})</small>`:"posto libero","Punti dell’ultimo giocatore che oggi prende un posto da questa classifica, tenendo conto degli scorrimenti (chi è già qualificato da un’altra classifica viene saltato) e senza contare questo giocatore.")}
    ${row(`${unit[0].toUpperCase()+unit.slice(1)} rimaste`,R||"nessuna")}
    ${row("Massimo raggiungibile",`${x.maxT} pt`)}
   </table>
@@ -1004,13 +1017,18 @@ function vCalc(){
   const keys=[...new Set([...C.G.list,...C.M.list,...C.D.list].map(p=>p.k))];
   if(!keys.length)return `<div class="card"><h2>Calcolatore Top 8</h2><p class="empty">Ancora nessun risultato.</p></div>`;
   const st=calcStats(se,C,rem),sim=(rem.M.length||rem.D.length)?calcSim(se,C,rem,st):null;
+  const more=top8(se,C).more,less=more==="M"?"D":"M",TN=scenBase(C,rem,st,null),TA=scenBase(C,rem,st,1),TL=scenBase(C,rem,st,.8);
+  const srcOf={};out.forEach(p=>srcOf[p.k]=p.src);
+  const scOf=k=>({now:scenThr(TN,q,more,less,k),avg:scenThr(TA,q,more,less,k),low:scenThr(TL,q,more,less,k),src:srcOf[k]});
   const gpos=k=>{const i=C.G.list.findIndex(p=>p.k===k);return i<0?999:i};
   keys.sort((a,b)=>gpos(a)-gpos(b));
   const seed={};out.forEach(p=>seed[p.k]=p.seed);
   const name=k=>{const p=C.G.list.find(x=>x.k===k)||C.M.list.find(x=>x.k===k)||C.D.list.find(x=>x.k===k);return pName(p.n)};
-  const rows=keys.map(k=>{const X=["M","D","G"].map(kd=>calcPlayer(kd,k,C,rem,q[kd],st,sim)),s=st[k],pT=sim&&sim[k]?sim[k].T:null;
-    const prof=`<div class="cbf"><span${tp("Presenze sulle tappe del mercoledì giocate finora, e percentuale di partite vinte (stimata, avvicinata al 50% se ha giocato poco).")}><b>Mercoledì</b> ${s.M.t}/${rem.played.M.size} presenze · winrate stimato ${Math.round(s.M.wr*100)}%</span><span${tp("Presenze sulle tappe della domenica giocate finora, e percentuale di partite vinte stimata.")}><b>Domenica</b> ${s.D.t}/${rem.played.D.size} presenze · winrate stimato ${Math.round(s.D.wr*100)}%</span>${pT!=null?`<span class="cbtop"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui entra nella top 8 finale, con regola del 25% e scorrimenti.")}><b>Top 8 finale</b> ${pctS(pT,X.some(x=>x.need!=null))}</span>`:""}</div>`;
-    return `<tr class="pdr" data-act="pdet" data-k="${esc(k)}"${tp(`Clicca su ${name(k)} per vedere cosa gli serve in ogni classifica.`,1)}><td>${gpos(k)<999?gpos(k)+1:"–"}</td><td style="text-align:left"><b>${esc(name(k))}</b></td>${X.map(x=>`<td>${calcCell(x)}</td>`).join("")}<td>${pT!=null?`<b class="cpt"${tp("Probabilità di entrare nella top 8 finale, secondo la simulazione.")}>${pctS(pT,X.some(x=>x.need!=null))}</b>`:""}${seed[k]?`<small class="cpr"${tp(`Se la top 8 fosse oggi sarebbe la testa di serie n. ${seed[k]}.`)}>oggi seed ${seed[k]}</small>`:""}</td></tr>
+  const rows=keys.map(k=>{const sc=scOf(k),X=["M","D","G"].map(kd=>calcPlayer(kd,k,C,rem,q[kd],st,sim,sc)),s=st[k],pT=sim&&sim[k]?sim[k].T:null;
+    const prof=`<div class="cbf"><span${tp("Presenze sulle tappe del mercoledì giocate finora, e percentuale di partite vinte (stimata, avvicinata al 50% se ha giocato poco).")}><b>Mercoledì</b> ${s.M.t}/${rem.played.M.size} presenze · winrate stimato ${Math.round(s.M.wr*100)}%</span><span${tp("Presenze sulle tappe della domenica giocate finora, e percentuale di partite vinte stimata.")}><b>Domenica</b> ${s.D.t}/${rem.played.D.size} presenze · winrate stimato ${Math.round(s.D.wr*100)}%</span>${pT!=null?`<span class="cbtop"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui entra nella top 8 finale, con regola del 25% e scorrimenti.")}><b>Top 8 finale</b> ${pctS(pT,X.some(x=>x.need!=null))}</span>`:""}</div>
+    ${pT!=null&&pT>0?`<div class="cbv"${tp("Da quale classifica prende il posto in top 8 nelle simulazioni in cui entra. «Per scorrimento» vuol dire che entra pur essendo oltre i posti utili di quella classifica, perché chi era davanti si era già qualificato da un’altra.")}><b>Come entra in top 8:</b>
+      <span>dal mercoledì ${pctS(sim[k].vM,0)}</span><span>dalla domenica ${pctS(sim[k].vD,0)}</span><span>dalla generale ${pctS(sim[k].vG,0)}</span><span class="cbsr">di cui per scorrimento <b>${pctS(sim[k].S,0)}</b></span></div>`:""}`;
+    return `<tr class="pdr" data-act="pdet" data-k="${esc(k)}"${tp(`Clicca su ${name(k)} per vedere cosa gli serve in ogni classifica.`,1)}><td>${gpos(k)<999?gpos(k)+1:"–"}</td><td style="text-align:left"><b>${esc(name(k))}</b></td>${X.map(x=>`<td>${calcCell(x)}</td>`).join("")}<td>${pT!=null?`<b class="cpt"${tp("Probabilità di entrare nella top 8 finale, secondo la simulazione.")}>${pctS(pT,X.some(x=>x.need!=null))}</b>${sim[k].S>=.005?`<small class="cpr"${tp("Probabilità di entrare in top 8 grazie a uno scorrimento, cioè pur essendo oltre i posti utili della classifica da cui prende il posto.")}>scorr. ${pctS(sim[k].S,0)}</small>`:""}`:""}${seed[k]?`<small class="cpr"${tp(`Se la top 8 fosse oggi sarebbe la testa di serie n. ${seed[k]}.`)}>oggi seed ${seed[k]}</small>`:""}</td></tr>
     <tr class="pdt" hidden><td colspan="6">${prof}<div class="cbw">${X.map(calcBox).join("")}</div></td></tr>`}).join("");
   const rule=big?`${SRC[big]} ha almeno il 25% di giocatori in più`:"Affluenza simile tra le due leghe";
   return `<div class="card"><h2${tp(TABT.calc)}>Calcolatore Top 8</h2><p class="sub">Per ogni giocatore: dove si trova, che risultati gli servono e quante probabilità ha di entrare in top 8. Clicca su un nome per i dettagli.</p>
@@ -1018,9 +1036,11 @@ function vCalc(){
   <div class="tqr">
    <div class="tqb"><h4>Posti utili</h4><p class="tqn">${rule}</p><div class="tqq"><span><b>${q.M}</b>Mercoledì</span><span><b>${q.D}</b>Domenica</span><span><b>${q.G}</b>Generale</span></div></div>
    <div class="tqb"><h4>Tappe rimaste</h4><div class="tqq"><span><b>${rem.M.length}</b>Mercoledì</span><span><b>${rem.D.length}</b>Domenica</span><span><b>${rem.G.length}</b>Giornate</span></div></div>
+   ${sim&&sim._dep?`<div class="tqb"><h4${tp("Media sulle 1500 simulazioni: fino a che posizione si arriva in ogni classifica per riempire i suoi posti, perché chi è davanti è già qualificato da un’altra classifica.")}>Scorrimenti previsti</h4><div class="tqq"><span><b>${sim._dep.M.toFixed(1)}°</b>Mercoledì</span><span><b>${sim._dep.D.toFixed(1)}°</b>Domenica</span><span><b>${sim._dep.G.toFixed(1)}°</b>Generale</span></div><p class="tqn" style="margin-top:8px">Posizione fino a cui si qualifica in media. In generale si scorre di circa ${sim._sc.G.toFixed(1)} posti.</p></div>`:""}
    <div class="tqb"><h4>Come leggerlo</h4><ol class="tqo"><li><b>✓</b> sicuro, anche se gli altri vincono tutto</li><li><b>●</b> dentro ora, ma può essere superato</li><li><b>3-1…</b> risultati che gli servono in ogni tappa se gli altri tengono la loro media</li><li><b>✗</b> non può più arrivarci</li><li><b>%</b> probabilità secondo la simulazione</li></ol></div>
   </div>
   <details class="legend sm rd"><summary${tp("Come vengono calcolate le previsioni. Clicca per aprire o chiudere.")}><b>Come funzionano le previsioni</b></summary>
+   <p><b>Scorrimenti:</b> in tutti gli scenari la soglia non è semplicemente il numero dei posti della classifica. Si rifà la top 8 completa con le sue regole, e la soglia è il punteggio dell’ultimo giocatore che prende un posto da quella classifica. Così, se in generale chi è davanti è già qualificato dal mercoledì o dalla domenica, la soglia scende.</p>
    <p><b>Se gli altri fanno risultati leggermente peggiori:</b> come lo scenario medio, ma ognuno degli altri fa il 20% di punti in meno rispetto alla sua media per tappa. È lo scenario più favorevole al giocatore.</p>
    <p><b>Se gli altri tengono la loro media:</b> ogni giocatore continua con la sua media punti per tappa e con la sua frequenza di presenza in quella lega (chi viene una volta su due gioca metà delle tappe rimaste). Si ricalcola la soglia finale e si cercano i risultati minimi per superarla.</p>
    <p><b>Probabilità:</b> il resto della stagione viene giocato 1500 volte al computer. In ogni simulazione ogni giocatore si presenta con la sua frequenza abituale e vince ogni turno con il suo winrate stimato in quella lega (avvicinato al 50% per chi ha giocato poco). Poi si fanno le classifiche, con scarto delle tappe peggiori, punti di partecipazione, domenica a 4 turni per la generale, regola del 25% e scorrimenti della top 8. La percentuale è quante volte il giocatore finisce nei posti utili.</p>
