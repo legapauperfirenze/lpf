@@ -482,6 +482,8 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .cbp{position:relative;background:var(--bg2);border-radius:10px;padding:6px 10px;margin:0 0 8px;overflow:hidden}.cbp b{font-size:1.2rem;color:var(--ac);margin-right:6px}.cbp span{font-size:.78rem;color:var(--mu)}.cbp i{position:absolute;left:0;bottom:0;height:3px;background:var(--ac)}
 .cbsc{border-top:1px dashed var(--bd);margin-top:8px;padding-top:6px}.cbsc h5{white-space:normal;margin:0 0 2px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}.cbsc p{white-space:normal;margin:0;font-size:.86rem;line-height:1.45}.cbsc small{color:var(--mu)}
 .cbf{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;font-size:.82rem}.cbf span{background:var(--card);border:1px solid var(--bd);border-radius:999px;padding:4px 10px}.cbf .cbtop{border-color:var(--ac);color:var(--ac);font-weight:700}
+
+.cnote{background:#fff4dc;border:1px solid #f0d9a6;color:#6b4a00;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:.88rem;line-height:1.45}[data-theme=dark] .cnote{background:#3a2e12;border-color:#5a4720;color:#f0d9a6}
 </style></head><body>
 <header class="top"><div class="topin"><button type="button" class="brand" data-tab="home" aria-label="Lega Pauper Firenze, torna alla bacheca"><i aria-hidden="true"></i><span>LPF</span></button><nav role="tablist" id="nav" aria-label="Sezioni"></nav><div class="tact"><button type="button" class="ic" id="thm"></button><button type="button" class="ic" id="stf"></button></div></div></header>
 <main>
@@ -954,7 +956,8 @@ function calcSim(se,C,rem,st,N=1500){
   const res={};keys.forEach((k,i)=>res[k]={M:cnt.M[i]/N,D:cnt.D[i]/N,G:cnt.G[i]/N,T:cnt.T[i]/N});
   SIMC={key,res};return res;
 }
-const pctS=v=>v>=.995?">99%":v<=.005&&v>0?"<1%":Math.round(v*100)+"%";
+const pctS=(v,ok=true)=>ok&&v<.005?"<1%":pctS0(v);
+const pctS0=v=>v>=.995?">99%":v<=.005&&v>0?"<1%":Math.round(v*100)+"%";
 function calcPlayer(kind,k,C,rem,q,st,sim){
   const list=C[kind].list,i=list.findIndex(x=>x.k===k),p=i<0?null:list[i],R=rem[kind],cap=CCAP[kind],maxW=R.length*cap;
   const others=list.filter(x=>x.k!==k),thr=others.length>=q?others[q-1].tot:0,next=others.length>=q?others[q-1]:null;
@@ -971,21 +974,21 @@ function calcPlayer(kind,k,C,rem,q,st,sim){
   return {kind,p,pos,tot,q,thr,next,R,maxT,need,needAvg,pthr,pt,needLow,lthr,lt,maxW,safe,inn:pos!=null&&pos<=q,prob:sim&&sim[k]?sim[k][kind]:null};
 }
 function calcCell(x){
-  const pr=x.prob!=null?`<small class="cpr"${tp(`Probabilità di chiudere la stagione nei primi ${x.q} di questa classifica, secondo la simulazione.`)}>${pctS(x.prob)}</small>`:"";
+  const pr=x.prob!=null?`<small class="cpr"${tp(`Probabilità di chiudere la stagione nei primi ${x.q} di questa classifica, secondo la simulazione.`)}>${pctS(x.prob,x.need!=null)}</small>`:"";
   if(x.safe)return `<span class="cst ok"${tp(`Matematicamente nei primi ${x.q}: anche se tutti gli altri vincessero tutto, al massimo ${x.q-1} potrebbero superarlo.`)}>✓ sicuro</span>${pr}`;
   if(x.need==null)return `<span class="cst no"${tp(`Anche vincendo tutto nelle tappe rimaste arriverebbe a ${x.maxT} punti, non oltre i ${x.thr} del ${x.q}° attuale.`)}>✗ fuori</span>${pr}`;
   if(x.inn)return `<span class="cst in"${tp(`Ora è ${x.pos}° (posti utili: ${x.q}).`)}>● ${x.pos}° · dentro</span>${pr}`;
-  const tg=x.needAvg==null?"irraggiungibile":x.needAvg===0?"basta giocare":recPlanD(x.kind,x.needAvg,x.R.length).replace(/ e presenza.*$/,"");
-  return `<span class="cst wk"${tp(`Se gli altri tengono la loro media: ${x.needAvg==null?"anche vincendo tutto non basterebbe":x.needAvg===0?"gli basta presentarsi":"gli serve "+recPlanD(x.kind,x.needAvg,x.R.length)}.`)}>${x.pos?x.pos+"° · ":""}${tg}</span>${pr}`;
+  const tg=x.needAvg==null?"poco probabile":x.needAvg===0?"basta giocare":recPlanD(x.kind,x.needAvg,x.R.length).replace(/ e presenza.*$/,"");
+  return `<span class="cst wk"${tp(`Se gli altri tengono la loro media: ${x.needAvg==null?"è poco probabile, può arrivarci solo se gli altri vanno peggio del previsto":x.needAvg===0?"gli basta presentarsi":"gli serve "+recPlanD(x.kind,x.needAvg,x.R.length)}.`)}>${x.pos?x.pos+"° · ":""}${tg}</span>${pr}`;
 }
 function calcBox(x){
   const nm=KS[x.kind],R=x.R.length,unit=x.kind==="G"?"giornate":"tappe";
   const row=(a,b,t)=>`<tr${t?tp(t):""}><th>${a}</th><td>${b}</td></tr>`;
   const st=x.safe?"Qualificato matematicamente":x.need==null?"Non può più arrivarci":x.inn?"Dentro, ma non ancora al sicuro":"Fuori, ma può ancora arrivarci";
-  const say=w=>w==null?"<b>Non basta neanche vincere tutto</b>":w===0?(x.inn?"<b>Resta dentro anche senza vincere</b>":x.kind==="G"?"<b>Gli basta giocare</b>":"<b>Gli basta presentarsi</b>"):`Gli serve <b>${recPlanD(x.kind,w,R)}</b>`;
+  const say=w=>w==null?"<b>Poco probabile</b>: anche vincendo tutto resterebbe sotto la soglia prevista, quindi può arrivarci solo se gli altri vanno peggio del previsto":w===0?(x.inn?"<b>Resta dentro anche senza vincere</b>":x.kind==="G"?"<b>Gli basta giocare</b>":"<b>Gli basta presentarsi</b>"):`Gli serve <b>${recPlanD(x.kind,w,R)}</b>`;
   const plan=w=>w==null?"non basta neanche vincere tutto":w===0?(x.kind==="G"?"nessuna vittoria in più":"basta presentarsi"):recPlan(x.kind,w,R);
   return `<div class="cbx"><h4>Classifica ${nm}</h4><p class="cbs ${x.safe?"ok":x.need==null?"no":x.inn?"in":"wk"}">${st}</p>
-  ${x.prob!=null?`<div class="cbp"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui chiude nei posti utili di questa classifica.")}><b>${pctS(x.prob)}</b><span>probabilità di chiudere nei primi ${x.q}</span><i style="width:${Math.round(x.prob*100)}%"></i></div>`:""}
+  ${x.prob!=null?`<div class="cbp"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui chiude nei posti utili di questa classifica.")}><b>${pctS(x.prob,x.need!=null)}</b><span>probabilità di chiudere nei primi ${x.q}</span><i style="width:${Math.round(x.prob*100)}%"></i></div>`:""}
   <table class="cbt">
    ${row("Posizione e punti",`${x.pos?x.pos+"°":"–"} · ${x.tot} pt`)}
    ${row(`Soglia oggi (${x.q}° posto)`,x.next?`${x.thr} pt <small>(${esc(pName(x.next.n))})</small>`:"posto libero","Punti di chi oggi occupa l’ultimo posto utile, senza contare questo giocatore.")}
@@ -1006,11 +1009,12 @@ function vCalc(){
   const seed={};out.forEach(p=>seed[p.k]=p.seed);
   const name=k=>{const p=C.G.list.find(x=>x.k===k)||C.M.list.find(x=>x.k===k)||C.D.list.find(x=>x.k===k);return pName(p.n)};
   const rows=keys.map(k=>{const X=["M","D","G"].map(kd=>calcPlayer(kd,k,C,rem,q[kd],st,sim)),s=st[k],pT=sim&&sim[k]?sim[k].T:null;
-    const prof=`<div class="cbf"><span${tp("Presenze sulle tappe del mercoledì giocate finora, e percentuale di partite vinte (stimata, avvicinata al 50% se ha giocato poco).")}><b>Mercoledì</b> ${s.M.t}/${rem.played.M.size} presenze · winrate stimato ${Math.round(s.M.wr*100)}%</span><span${tp("Presenze sulle tappe della domenica giocate finora, e percentuale di partite vinte stimata.")}><b>Domenica</b> ${s.D.t}/${rem.played.D.size} presenze · winrate stimato ${Math.round(s.D.wr*100)}%</span>${pT!=null?`<span class="cbtop"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui entra nella top 8 finale, con regola del 25% e scorrimenti.")}><b>Top 8 finale</b> ${pctS(pT)}</span>`:""}</div>`;
-    return `<tr class="pdr" data-act="pdet" data-k="${esc(k)}"${tp(`Clicca su ${name(k)} per vedere cosa gli serve in ogni classifica.`,1)}><td>${gpos(k)<999?gpos(k)+1:"–"}</td><td style="text-align:left"><b>${esc(name(k))}</b></td>${X.map(x=>`<td>${calcCell(x)}</td>`).join("")}<td>${pT!=null?`<b class="cpt"${tp("Probabilità di entrare nella top 8 finale, secondo la simulazione.")}>${pctS(pT)}</b>`:""}${seed[k]?`<small class="cpr"${tp(`Se la top 8 fosse oggi sarebbe la testa di serie n. ${seed[k]}.`)}>oggi seed ${seed[k]}</small>`:""}</td></tr>
+    const prof=`<div class="cbf"><span${tp("Presenze sulle tappe del mercoledì giocate finora, e percentuale di partite vinte (stimata, avvicinata al 50% se ha giocato poco).")}><b>Mercoledì</b> ${s.M.t}/${rem.played.M.size} presenze · winrate stimato ${Math.round(s.M.wr*100)}%</span><span${tp("Presenze sulle tappe della domenica giocate finora, e percentuale di partite vinte stimata.")}><b>Domenica</b> ${s.D.t}/${rem.played.D.size} presenze · winrate stimato ${Math.round(s.D.wr*100)}%</span>${pT!=null?`<span class="cbtop"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui entra nella top 8 finale, con regola del 25% e scorrimenti.")}><b>Top 8 finale</b> ${pctS(pT,X.some(x=>x.need!=null))}</span>`:""}</div>`;
+    return `<tr class="pdr" data-act="pdet" data-k="${esc(k)}"${tp(`Clicca su ${name(k)} per vedere cosa gli serve in ogni classifica.`,1)}><td>${gpos(k)<999?gpos(k)+1:"–"}</td><td style="text-align:left"><b>${esc(name(k))}</b></td>${X.map(x=>`<td>${calcCell(x)}</td>`).join("")}<td>${pT!=null?`<b class="cpt"${tp("Probabilità di entrare nella top 8 finale, secondo la simulazione.")}>${pctS(pT,X.some(x=>x.need!=null))}</b>`:""}${seed[k]?`<small class="cpr"${tp(`Se la top 8 fosse oggi sarebbe la testa di serie n. ${seed[k]}.`)}>oggi seed ${seed[k]}</small>`:""}</td></tr>
     <tr class="pdt" hidden><td colspan="6">${prof}<div class="cbw">${X.map(calcBox).join("")}</div></td></tr>`}).join("");
   const rule=big?`${SRC[big]} ha almeno il 25% di giocatori in più`:"Affluenza simile tra le due leghe";
   return `<div class="card"><h2${tp(TABT.calc)}>Calcolatore Top 8</h2><p class="sub">Per ogni giocatore: dove si trova, che risultati gli servono e quante probabilità ha di entrare in top 8. Clicca su un nome per i dettagli.</p>
+  <div class="cnote"${tp("Le previsioni sono stime, non risultati garantiti.")}><b>⚠️ Le previsioni sono stime.</b> Il modello si basa sull’assunto che ogni giocatore mantenga la sua winrate attuale e la sua frequenza di presenza. Tutto può cambiare se un giocatore migliora molto la propria winrate e mancano abbastanza tappe per recuperare punti, oppure se i concorrenti peggiorano la loro.</div>
   <div class="tqr">
    <div class="tqb"><h4>Posti utili</h4><p class="tqn">${rule}</p><div class="tqq"><span><b>${q.M}</b>Mercoledì</span><span><b>${q.D}</b>Domenica</span><span><b>${q.G}</b>Generale</span></div></div>
    <div class="tqb"><h4>Tappe rimaste</h4><div class="tqq"><span><b>${rem.M.length}</b>Mercoledì</span><span><b>${rem.D.length}</b>Domenica</span><span><b>${rem.G.length}</b>Giornate</span></div></div>
