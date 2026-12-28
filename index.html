@@ -486,6 +486,14 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .cnote{background:#fff4dc;border:1px solid #f0d9a6;color:#6b4a00;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:.88rem;line-height:1.45}[data-theme=dark] .cnote{background:#3a2e12;border-color:#5a4720;color:#f0d9a6}
 
 .cbv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:-4px 0 10px;font-size:.8rem;color:var(--mu)}.cbv b{color:var(--tx,inherit)}.cbv span{white-space:nowrap}.cbsr{color:var(--ac)}.cbsr b{color:var(--ac)}
+
+.ctog{display:flex;align-items:center;gap:12px;cursor:pointer;font-weight:800;font-size:1.15rem;color:var(--ac);margin-right:auto}
+.ctog input{position:absolute;opacity:0;width:1px;height:1px}
+.ctsw{flex:none;position:relative;width:52px;height:30px;border-radius:999px;background:var(--bd);transition:.2s}
+.ctsw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+.ctog input:checked+.ctsw{background:var(--ac)}.ctog input:checked+.ctsw::after{left:25px}
+.ctog input:focus-visible+.ctsw{outline:2px solid var(--ac);outline-offset:2px}
+.ctog small{display:block;font-weight:600;color:var(--ac);font-size:.92rem;opacity:.85}
 </style></head><body>
 <header class="top"><div class="topin"><button type="button" class="brand" data-tab="home" aria-label="Lega Pauper Firenze, torna alla bacheca"><i aria-hidden="true"></i><span>LPF</span></button><nav role="tablist" id="nav" aria-label="Sezioni"></nav><div class="tact"><button type="button" class="ic" id="thm"></button><button type="button" class="ic" id="stf"></button></div></div></header>
 <main>
@@ -932,7 +940,7 @@ function projTot(kind,p,st,R,f=1){
 /* simulazione Monte Carlo del resto della stagione */
 let SIMC={key:"",res:null};
 function calcSim(se,C,rem,st,N=1500){
-  const key=JSON.stringify([UPD,se.id,se.recs.length,rem.M,rem.D,N]);if(SIMC.key===key)return SIMC.res;
+  const key=JSON.stringify([UPD,se.id,se.recs.length,rem.M,rem.D,N,calcAtt]);if(SIMC.key===key)return SIMC.res;
   let seed=1234567;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   const keys=Object.keys(st),idx={};keys.forEach((k,i)=>idx[k]=i);
   const base={M:keys.map(k=>{const p=C.M.list.find(x=>x.k===k);return p?p.es.map(c=>c.pt):[]}),D:keys.map(k=>{const p=C.D.list.find(x=>x.k===k);return p?p.es.map(c=>c.pt):[]}),
@@ -1008,15 +1016,18 @@ function calcBox(x){
    ${row(`${unit[0].toUpperCase()+unit.slice(1)} rimaste`,R||"nessuna")}
    ${row("Massimo raggiungibile",`${x.maxT} pt`)}
   </table>
-  ${x.safe?"":`<div class="cbsc"><h5${tp("Ogni altro giocatore continua con la sua frequenza di presenza, ma con il 20% di punti in meno rispetto alla sua media per tappa.")}>Se gli altri fanno risultati leggermente peggiori <small>(−20%)</small></h5><p>Soglia prevista: <b>${x.lt} pt</b>${x.lthr?` <small>(${esc(pName(x.lthr.o.n))})</small>`:""}<br>${say(x.needLow)}${x.needLow!=null?` → ${calcTotD(x.kind,x.p,x.R,x.needLow)} pt`:""}</p></div>
-  <div class="cbsc"><h5${tp("Ogni altro giocatore continua con la sua media punti per tappa e con la sua frequenza di presenza in questa lega, con lo scarto delle tappe peggiori.")}>Se gli altri tengono la loro media</h5><p>Soglia prevista: <b>${x.pt} pt</b>${x.pthr?` <small>(${esc(pName(x.pthr.o.n))})</small>`:""}<br>${say(x.needAvg)}${x.needAvg!=null?` → ${calcTotD(x.kind,x.p,x.R,x.needAvg)} pt`:""}</p></div>`}
+  ${x.safe?"":`<div class="cbsc"><h5${tp(`Ogni altro giocatore ${attTxt("continua con la sua frequenza di presenza","gioca tutte le tappe rimaste")}, ma con il 20% di punti in meno rispetto alla sua media per tappa.`)}>Se gli altri fanno risultati leggermente peggiori <small>(−20%)</small></h5><p>Soglia prevista: <b>${x.lt} pt</b>${x.lthr?` <small>(${esc(pName(x.lthr.o.n))})</small>`:""}<br>${say(x.needLow)}${x.needLow!=null?` → ${calcTotD(x.kind,x.p,x.R,x.needLow)} pt`:""}</p></div>
+  <div class="cbsc"><h5${tp(`Ogni altro giocatore continua con la sua media punti per tappa${attTxt(" e con la sua frequenza di presenza in questa lega"," e gioca tutte le tappe rimaste")}, con lo scarto delle tappe peggiori.`)}>Se gli altri tengono la loro media</h5><p>Soglia prevista: <b>${x.pt} pt</b>${x.pthr?` <small>(${esc(pName(x.pthr.o.n))})</small>`:""}<br>${say(x.needAvg)}${x.needAvg!=null?` → ${calcTotD(x.kind,x.p,x.R,x.needAvg)} pt`:""}</p></div>`}
   </div>`;
 }
+let calcAtt=(()=>{try{return localStorage.getItem("lpf-calc-att")==="1"}catch(e){return false}})();
+const attTxt=(on,off)=>calcAtt?on:off;
 function vCalc(){
   const se=season(),C=calc(se),{out,big,q}=top8(se,C),rem=calcRemaining(se);
   const keys=[...new Set([...C.G.list,...C.M.list,...C.D.list].map(p=>p.k))];
   if(!keys.length)return `<div class="card"><h2>Calcolatore Top 8</h2><p class="empty">Ancora nessun risultato.</p></div>`;
-  const st=calcStats(se,C,rem),sim=(rem.M.length||rem.D.length)?calcSim(se,C,rem,st):null;
+  const st=calcStats(se,C,rem);if(!calcAtt)Object.values(st).forEach(s=>{s.M.att=1;s.D.att=1;s.G.att=1});
+  const sim=(rem.M.length||rem.D.length)?calcSim(se,C,rem,st):null;
   const more=top8(se,C).more,less=more==="M"?"D":"M",TN=scenBase(C,rem,st,null),TA=scenBase(C,rem,st,1),TL=scenBase(C,rem,st,.8);
   const srcOf={};out.forEach(p=>srcOf[p.k]=p.src);
   const scOf=k=>({now:scenThr(TN,q,more,less,k),avg:scenThr(TA,q,more,less,k),low:scenThr(TL,q,more,less,k),src:srcOf[k]});
@@ -1032,7 +1043,7 @@ function vCalc(){
     <tr class="pdt" hidden><td colspan="6">${prof}<div class="cbw">${X.map(calcBox).join("")}</div></td></tr>`}).join("");
   const rule=big?`${SRC[big]} ha almeno il 25% di giocatori in più`:"Affluenza simile tra le due leghe";
   return `<div class="card"><h2${tp(TABT.calc)}>Calcolatore Top 8</h2><p class="sub">Per ogni giocatore: dove si trova, che risultati gli servono e quante probabilità ha di entrare in top 8. Clicca su un nome per i dettagli.</p>
-  <div class="cnote"${tp("Le previsioni sono stime, non risultati garantiti.")}><b>⚠️ Le previsioni sono stime.</b> Il modello si basa sull’assunto che ogni giocatore mantenga la sua winrate attuale e la sua frequenza di presenza. Tutto può cambiare se un giocatore migliora molto la propria winrate e mancano abbastanza tappe per recuperare punti, oppure se i concorrenti peggiorano la loro.</div>
+  <div class="cnote"${tp("Le previsioni sono stime, non risultati garantiti.")}><b>⚠️ Le previsioni sono stime.</b> Il modello si basa sull’assunto che ogni giocatore mantenga la sua winrate attuale${attTxt(" e la sua frequenza di presenza",", e che tutti giochino tutte le tappe rimaste")}. Tutto può cambiare se un giocatore migliora molto la propria winrate e mancano abbastanza tappe per recuperare punti, oppure se i concorrenti peggiorano la loro.</div>
   <div class="tqr">
    <div class="tqb"><h4>Posti utili</h4><p class="tqn">${rule}</p><div class="tqq"><span><b>${q.M}</b>Mercoledì</span><span><b>${q.D}</b>Domenica</span><span><b>${q.G}</b>Generale</span></div></div>
    <div class="tqb"><h4>Tappe rimaste</h4><div class="tqq"><span><b>${rem.M.length}</b>Mercoledì</span><span><b>${rem.D.length}</b>Domenica</span><span><b>${rem.G.length}</b>Giornate</span></div></div>
@@ -1040,12 +1051,19 @@ function vCalc(){
    <div class="tqb"><h4>Come leggerlo</h4><ol class="tqo"><li><b>✓</b> sicuro, anche se gli altri vincono tutto</li><li><b>●</b> dentro ora, ma può essere superato</li><li><b>3-1…</b> risultati che gli servono in ogni tappa se gli altri tengono la loro media</li><li><b>✗</b> non può più arrivarci</li><li><b>%</b> probabilità secondo la simulazione</li></ol></div>
   </div>
   <details class="legend sm rd"><summary${tp("Come vengono calcolate le previsioni. Clicca per aprire o chiudere.")}><b>Come funzionano le previsioni</b></summary>
-   <p><b>Scorrimenti:</b> in tutti gli scenari la soglia non è semplicemente il numero dei posti della classifica. Si rifà la top 8 completa con le sue regole, e la soglia è il punteggio dell’ultimo giocatore che prende un posto da quella classifica. Così, se in generale chi è davanti è già qualificato dal mercoledì o dalla domenica, la soglia scende.</p>
-   <p><b>Se gli altri fanno risultati leggermente peggiori:</b> come lo scenario medio, ma ognuno degli altri fa il 20% di punti in meno rispetto alla sua media per tappa. È lo scenario più favorevole al giocatore.</p>
-   <p><b>Se gli altri tengono la loro media:</b> ogni giocatore continua con la sua media punti per tappa e con la sua frequenza di presenza in quella lega (chi viene una volta su due gioca metà delle tappe rimaste). Si ricalcola la soglia finale e si cercano i risultati minimi per superarla.</p>
-   <p><b>Probabilità:</b> il resto della stagione viene giocato 1500 volte al computer. In ogni simulazione ogni giocatore si presenta con la sua frequenza abituale e vince ogni turno con il suo winrate stimato in quella lega (avvicinato al 50% per chi ha giocato poco). Poi si fanno le classifiche, con scarto delle tappe peggiori, punti di partecipazione, domenica a 4 turni per la generale, regola del 25% e scorrimenti della top 8. La percentuale è quante volte il giocatore finisce nei posti utili.</p>
-   <p>I risultati si intendono presentandosi a tutte le tappe rimaste. Pareggi e spareggi a pari punti non sono considerati.</p></details>
-  <div class="row ctl"><input type="search" id="psearch" placeholder="Cerca un giocatore…" value="${esc(psq)}" aria-label="Cerca un giocatore"></div>
+   <p><b>Presenza.</b> ${attTxt("Con la previsione della presenza attiva, ogni giocatore si presenta alle tappe rimaste con la sua frequenza finora, mercoledì e domenica separati: chi è venuto a 2 tappe su 4 ne gioca circa metà.","Con la previsione della presenza spenta (impostazione predefinita), tutti i giocatori giocano tutte le tappe rimaste, mercoledì e domenica. Con l’interruttore si può attivare la previsione della presenza: ognuno viene con la sua frequenza abituale.")}</p>
+   <p><b>Soglia e scorrimenti.</b> La soglia di una classifica non è semplicemente l’ultimo dei posti utili. Si rifà la top 8 completa con le sue regole (regola del 25%, ordine dei posti, chi è già qualificato viene saltato) e la soglia è il punteggio dell’ultimo giocatore che prende davvero un posto da quella classifica. In generale questo fa scendere molto la soglia, perché chi sta davanti spesso entra già dal mercoledì o dalla domenica.</p>
+   <p><b>I due scenari nella scheda del giocatore.</b></p>
+   <ul><li><b>Se gli altri tengono la loro media:</b> ogni altro giocatore continua con la sua media punti per tappa, con lo scarto delle tappe peggiori. Da qui si ricava la soglia finale prevista, con il nome di chi la occupa.</li>
+   <li><b>Se gli altri fanno risultati leggermente peggiori:</b> come sopra, ma ognuno fa il 20% di punti in meno rispetto alla sua media. È lo scenario più favorevole al giocatore.</li></ul>
+   <p><b>Risultati che servono.</b> Per ogni scenario si cerca il minimo di vittorie per superare la soglia, distribuite il più possibile in modo uniforme sulle tappe rimaste (per esempio “3 × 3-1 e un 2-2”), così non serve per forza un 5-0. Si intende presentandosi a tutte le tappe rimaste. Accanto c’è il punteggio finale che si raggiungerebbe.</p>
+   <p><b>Probabilità.</b> Il resto della stagione viene giocato 1500 volte al computer. In ogni simulazione ogni giocatore vince ogni turno con il suo winrate stimato in quella lega (avvicinato al 50% per chi ha giocato poco). Poi si rifanno le classifiche con le regole della lega: migliori 6 tappe, punto di partecipazione anche sulle tappe scartate, domenica solo a 4 turni per la generale, regola del 25% ricalcolata sull’affluenza finale, ordine dei posti e scorrimenti della top 8. Da qui escono:</p>
+   <ul><li>la probabilità di chiudere nei posti utili di ogni classifica, scorrimenti compresi;</li>
+   <li>la probabilità di entrare nella <b>top 8 finale</b>, da quale classifica e quanto <b>per scorrimento</b>;</li>
+   <li>gli <b>scorrimenti previsti</b>: fino a che posizione si qualifica in media in ogni classifica.</li></ul>
+   <p><b>Le etichette.</b> <b>✓ sicuro</b>: dentro anche se tutti gli altri vincessero tutto. <b>● dentro</b>: nei posti utili oggi, ma può essere superato; <b>(scorr.)</b> se oggi entra per scorrimento. <b>3-1…</b>: i risultati che servono se gli altri tengono la loro media. <b>poco probabile</b>: anche vincendo tutto resterebbe sotto la soglia prevista, quindi serve che gli altri vadano peggio del previsto. <b>✗ fuori</b>: almeno 8 giocatori hanno già più punti di lui, quindi è matematicamente impossibile. Chi può ancora farcela non ha mai 0%: se succede raramente compare <b>&lt;1%</b>.</p>
+   <p><b>Limiti.</b> Le previsioni suppongono che ogni giocatore mantenga il suo winrate attuale${attTxt(" e la sua frequenza di presenza","")}: se qualcuno migliora molto, o i concorrenti peggiorano, tutto può cambiare. Pareggi e spareggi a pari punti non sono considerati.</p></details>
+  <div class="row ctl"><label class="ctog"${tp("Spento (predefinito): tutti giocano tutte le tappe rimaste. Acceso: ognuno si presenta con la sua frequenza di presenza finora, mercoledì e domenica separati.")}><input type="checkbox" id="calcatt"${calcAtt?" checked":""}><span class="ctsw"></span><span>Previsione della presenza <small>${calcAtt?"attiva: ognuno viene con la sua frequenza abituale":"spenta: tutti presenti a tutte le tappe"}</small></span></label><input type="search" id="psearch" placeholder="Cerca un giocatore…" value="${esc(psq)}" aria-label="Cerca un giocatore"></div>
   <div class="tw"><table class="rank"><thead><tr><th${tp("Posizione nella classifica generale.")}>#</th><th style="text-align:left">Giocatore</th><th${tp(`Mercoledì: posti utili i primi ${q.M}.`)}>Mercoledì</th><th${tp(`Domenica: posti utili i primi ${q.D}.`)}>Domenica</th><th${tp(`Generale: posti utili i primi ${q.G}.`)}>Generale</th><th${tp("Probabilità di entrare nella top 8 finale, e testa di serie se fosse oggi.")}>Top 8</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 /* regolamento della lega (aggiornato al 23/02/26) */
@@ -3061,6 +3079,7 @@ document.addEventListener("change",e=>{
     .finally(()=>{try{inp.value=""}catch(x){}})}
 });
 document.addEventListener("input",e=>{if(e.target.id==="psearch"){psq=e.target.value;applyPSearch()}});
+document.addEventListener("change",e=>{if(e.target.id==="calcatt"){calcAtt=e.target.checked;try{localStorage.setItem("lpf-calc-att",calcAtt?"1":"0")}catch(x){}render()}});
 /* aggancio alle viste esistenti */
 const _vPlayers=vPlayers;
 vPlayers=function(){
