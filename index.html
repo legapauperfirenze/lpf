@@ -879,6 +879,25 @@ function calcTot(kind,p,rem,w){
   rem.forEach(()=>{const x=Math.min(cap,left);left-=x;pts.push(3*x+PART)});
   return bestSum(kind,pts);
 }
+/* totale con w vittorie distribuite il più possibile in modo uniforme sulle tappe rimaste */
+function calcTotD(kind,p,rem,w){
+  const cap=CCAP[kind],R=rem.length;if(!R)return calcTot(kind,p,rem,0);
+  const base=Math.floor(w/R),ex=w%R,ws=rem.map((g,i)=>Math.min(cap,base+(i<ex?1:0)));
+  if(kind==="G"){const cur={};if(p)Object.values(p.c).forEach(c=>cur[c.g]=c.pt);
+    const slots=rem.map(g=>({g,old:cur[g]||0})).sort((a,b)=>a.old-b.old);slots.forEach((s,i)=>{cur[s.g]=Math.max(s.old,3*ws[i])});return bestSum("G",Object.values(cur))}
+  const pts=p?p.es.map(c=>c.pt):[];ws.forEach(x=>pts.push(3*x+PART));return bestSum(kind,pts);
+}
+/* risultati distribuiti: es. 3 × 4-1 e un 3-2 */
+function recPlanD(kind,W,R){
+  const cap=CCAP[kind];if(!R)return "";
+  const base=Math.floor(W/R),ex=W%R,g=[];
+  const fm=(n,w)=>`${n===1?"un":n+" ×"} ${w}-${cap-w}`;
+  if(ex)g.push(fm(ex,base+1));
+  if(R-ex&&base)g.push(fm(R-ex,base));
+  let t=g.join(" e ");
+  if(!base&&R-ex)t+=kind==="G"?"":` e presenza alle altre ${pl(R-ex,"tappa","tappe")}`;
+  return t;
+}
 /* da "servono W vittorie" a risultati precisi: es. 4-0 e 1-3 */
 function recPlan(kind,W,R){
   const cap=CCAP[kind],full=Math.floor(W/cap),r=W%cap,parts=[];
@@ -943,9 +962,10 @@ function calcPlayer(kind,k,C,rem,q,st,sim){
   const needFor=t=>{for(let w=0;w<=maxW;w++)if(calcTot(kind,p,R,w)>t)return w;return null};
   const need=needFor(thr);
   const proj=others.map(o=>({o,t:projTot(kind,o,st[o.k],R)})).sort((a,b)=>b.t-a.t);
-  const pthr=proj.length>=q?proj[q-1]:null,pt=pthr?Math.floor(pthr.t):0,needAvg=needFor(pt);
+  const needForD=t=>{for(let w=0;w<=maxW;w++)if(calcTotD(kind,p,R,w)>t)return w;return null};
+  const pthr=proj.length>=q?proj[q-1]:null,pt=pthr?Math.floor(pthr.t):0,needAvg=needForD(pt);
   const projL=others.map(o=>({o,t:projTot(kind,o,st[o.k],R,.8)})).sort((a,b)=>b.t-a.t);
-  const lthr=projL.length>=q?projL[q-1]:null,lt=lthr?Math.floor(lthr.t):0,needLow=needFor(lt);
+  const lthr=projL.length>=q?projL[q-1]:null,lt=lthr?Math.floor(lthr.t):0,needLow=needForD(lt);
   const pot=others.map(o=>calcTot(kind,o,R,maxW));
   const safe=pos!=null&&pos<=q&&pot.filter(v=>v>=tot).length<q;
   return {kind,p,pos,tot,q,thr,next,R,maxT,need,needAvg,pthr,pt,needLow,lthr,lt,maxW,safe,inn:pos!=null&&pos<=q,prob:sim&&sim[k]?sim[k][kind]:null};
@@ -955,14 +975,14 @@ function calcCell(x){
   if(x.safe)return `<span class="cst ok"${tp(`Matematicamente nei primi ${x.q}: anche se tutti gli altri vincessero tutto, al massimo ${x.q-1} potrebbero superarlo.`)}>✓ sicuro</span>${pr}`;
   if(x.need==null)return `<span class="cst no"${tp(`Anche vincendo tutto nelle tappe rimaste arriverebbe a ${x.maxT} punti, non oltre i ${x.thr} del ${x.q}° attuale.`)}>✗ fuori</span>${pr}`;
   if(x.inn)return `<span class="cst in"${tp(`Ora è ${x.pos}° (posti utili: ${x.q}).`)}>● ${x.pos}° · dentro</span>${pr}`;
-  const tg=x.needAvg==null?"irraggiungibile":x.needAvg===0?"basta giocare":recPlan(x.kind,x.needAvg,x.R.length).replace(/ e presenza.*$/,"");
-  return `<span class="cst wk"${tp(`Se gli altri tengono la loro media: ${x.needAvg==null?"anche vincendo tutto non basterebbe":x.needAvg===0?"gli basta presentarsi":"gli serve "+recPlan(x.kind,x.needAvg,x.R.length)}.`)}>${x.pos?x.pos+"° · ":""}${tg}</span>${pr}`;
+  const tg=x.needAvg==null?"irraggiungibile":x.needAvg===0?"basta giocare":recPlanD(x.kind,x.needAvg,x.R.length).replace(/ e presenza.*$/,"");
+  return `<span class="cst wk"${tp(`Se gli altri tengono la loro media: ${x.needAvg==null?"anche vincendo tutto non basterebbe":x.needAvg===0?"gli basta presentarsi":"gli serve "+recPlanD(x.kind,x.needAvg,x.R.length)}.`)}>${x.pos?x.pos+"° · ":""}${tg}</span>${pr}`;
 }
 function calcBox(x){
   const nm=KS[x.kind],R=x.R.length,unit=x.kind==="G"?"giornate":"tappe";
   const row=(a,b,t)=>`<tr${t?tp(t):""}><th>${a}</th><td>${b}</td></tr>`;
   const st=x.safe?"Qualificato matematicamente":x.need==null?"Non può più arrivarci":x.inn?"Dentro, ma non ancora al sicuro":"Fuori, ma può ancora arrivarci";
-  const say=w=>w==null?"<b>Non basta neanche vincere tutto</b>":w===0?(x.inn?"<b>Resta dentro anche senza vincere</b>":x.kind==="G"?"<b>Gli basta giocare</b>":"<b>Gli basta presentarsi</b>"):`Gli serve <b>${recPlan(x.kind,w,R)}</b>`;
+  const say=w=>w==null?"<b>Non basta neanche vincere tutto</b>":w===0?(x.inn?"<b>Resta dentro anche senza vincere</b>":x.kind==="G"?"<b>Gli basta giocare</b>":"<b>Gli basta presentarsi</b>"):`Gli serve <b>${recPlanD(x.kind,w,R)}</b>`;
   const plan=w=>w==null?"non basta neanche vincere tutto":w===0?(x.kind==="G"?"nessuna vittoria in più":"basta presentarsi"):recPlan(x.kind,w,R);
   return `<div class="cbx"><h4>Classifica ${nm}</h4><p class="cbs ${x.safe?"ok":x.need==null?"no":x.inn?"in":"wk"}">${st}</p>
   ${x.prob!=null?`<div class="cbp"${tp("Su 1500 simulazioni del resto della stagione, la percentuale in cui chiude nei posti utili di questa classifica.")}><b>${pctS(x.prob)}</b><span>probabilità di chiudere nei primi ${x.q}</span><i style="width:${Math.round(x.prob*100)}%"></i></div>`:""}
@@ -972,8 +992,8 @@ function calcBox(x){
    ${row(`${unit[0].toUpperCase()+unit.slice(1)} rimaste`,R||"nessuna")}
    ${row("Massimo raggiungibile",`${x.maxT} pt`)}
   </table>
-  ${x.safe?"":`<div class="cbsc"><h5${tp("Ogni altro giocatore continua con la sua frequenza di presenza, ma con il 20% di punti in meno rispetto alla sua media per tappa.")}>Se gli altri fanno risultati leggermente peggiori <small>(−20%)</small></h5><p>Soglia prevista: <b>${x.lt} pt</b>${x.lthr?` <small>(${esc(pName(x.lthr.o.n))})</small>`:""}<br>${say(x.needLow)}${x.needLow!=null?` → ${calcTot(x.kind,x.p,x.R,x.needLow)} pt`:""}</p></div>
-  <div class="cbsc"><h5${tp("Ogni altro giocatore continua con la sua media punti per tappa e con la sua frequenza di presenza in questa lega, con lo scarto delle tappe peggiori.")}>Se gli altri tengono la loro media</h5><p>Soglia prevista: <b>${x.pt} pt</b>${x.pthr?` <small>(${esc(pName(x.pthr.o.n))})</small>`:""}<br>${say(x.needAvg)}${x.needAvg!=null?` → ${calcTot(x.kind,x.p,x.R,x.needAvg)} pt`:""}</p></div>`}
+  ${x.safe?"":`<div class="cbsc"><h5${tp("Ogni altro giocatore continua con la sua frequenza di presenza, ma con il 20% di punti in meno rispetto alla sua media per tappa.")}>Se gli altri fanno risultati leggermente peggiori <small>(−20%)</small></h5><p>Soglia prevista: <b>${x.lt} pt</b>${x.lthr?` <small>(${esc(pName(x.lthr.o.n))})</small>`:""}<br>${say(x.needLow)}${x.needLow!=null?` → ${calcTotD(x.kind,x.p,x.R,x.needLow)} pt`:""}</p></div>
+  <div class="cbsc"><h5${tp("Ogni altro giocatore continua con la sua media punti per tappa e con la sua frequenza di presenza in questa lega, con lo scarto delle tappe peggiori.")}>Se gli altri tengono la loro media</h5><p>Soglia prevista: <b>${x.pt} pt</b>${x.pthr?` <small>(${esc(pName(x.pthr.o.n))})</small>`:""}<br>${say(x.needAvg)}${x.needAvg!=null?` → ${calcTotD(x.kind,x.p,x.R,x.needAvg)} pt`:""}</p></div>`}
   </div>`;
 }
 function vCalc(){
@@ -994,7 +1014,7 @@ function vCalc(){
   <div class="tqr">
    <div class="tqb"><h4>Posti utili</h4><p class="tqn">${rule}</p><div class="tqq"><span><b>${q.M}</b>Mercoledì</span><span><b>${q.D}</b>Domenica</span><span><b>${q.G}</b>Generale</span></div></div>
    <div class="tqb"><h4>Tappe rimaste</h4><div class="tqq"><span><b>${rem.M.length}</b>Mercoledì</span><span><b>${rem.D.length}</b>Domenica</span><span><b>${rem.G.length}</b>Giornate</span></div></div>
-   <div class="tqb"><h4>Come leggerlo</h4><ol class="tqo"><li><b>✓</b> sicuro, anche se gli altri vincono tutto</li><li><b>●</b> dentro ora, ma può essere superato</li><li><b>4-0…</b> risultati che gli servono se gli altri tengono la loro media</li><li><b>✗</b> non può più arrivarci</li><li><b>%</b> probabilità secondo la simulazione</li></ol></div>
+   <div class="tqb"><h4>Come leggerlo</h4><ol class="tqo"><li><b>✓</b> sicuro, anche se gli altri vincono tutto</li><li><b>●</b> dentro ora, ma può essere superato</li><li><b>3-1…</b> risultati che gli servono in ogni tappa se gli altri tengono la loro media</li><li><b>✗</b> non può più arrivarci</li><li><b>%</b> probabilità secondo la simulazione</li></ol></div>
   </div>
   <details class="legend sm rd"><summary${tp("Come vengono calcolate le previsioni. Clicca per aprire o chiudere.")}><b>Come funzionano le previsioni</b></summary>
    <p><b>Se gli altri fanno risultati leggermente peggiori:</b> come lo scenario medio, ma ognuno degli altri fa il 20% di punti in meno rispetto alla sua media per tappa. È lo scenario più favorevole al giocatore.</p>
