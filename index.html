@@ -155,7 +155,7 @@ label.chk{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:.9
 .sd .bars i{display:block;position:relative}
 .sd .bars em{font-style:normal;font-size:.7rem;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.7)}
 table.hm td small{color:var(--mu);font-size:.72rem}
-body.ro button[data-act]:not(.nm):not(.calb){display:none!important}
+body.ro button[data-act]:not(.nm):not(.calb):not(.cell){display:none!important}body.ro button.cell{cursor:default}
 body.ro #modal button[data-act]{display:inline-block!important}
 body.ro .nm{cursor:default;text-decoration:none}.nm.mc{display:block;width:100%;text-align:center;text-decoration:none;padding:2px 0}.nm.mc:hover b{text-decoration:underline dotted}
 .rob{font-size:.9rem;color:var(--mu);margin-left:auto}
@@ -2854,7 +2854,7 @@ document.addEventListener("click",e=>{
   const a=t.dataset.act,se=season();
   if(a==="mx")closeModal();
   else if(a==="mok"){const before=JSON.stringify(S),err=modalSave&&modalSave();if(err)$("#merr").textContent=err;else{if(JSON.stringify(S)!==before)snap(modalTitle,before);closeModal()}}
-  else if(a==="edit")editModal(t.dataset.k,+t.dataset.g,t.dataset.t.split(","));
+  else if(a==="edit"&&canW)editModal(t.dataset.k,+t.dataset.g,t.dataset.t.split(","));
   else if(a==="ren")renameModal(t.dataset.k);
   else if(a==="match")matchModal(t.dataset.k,t.dataset.n,+t.dataset.g,t.dataset.t,+t.dataset.r);
   else if(a==="tmadd")tmModal(null);
